@@ -1,0 +1,3516 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>교사용 안내 페이지</title>
+
+<!-- Tailwind (일정 UI용) -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- 🟩 [HEAD-PATCH] 모바일 최적화 패치: </head> 바로 위에 넣기 -->
+<meta name="format-detection" content="telephone=no" />
+<style>
+  /* 모바일 기본 타이포/여백 */
+  html, body { height: 100%; }
+  body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+  /* 탭/버튼 터치 영역 확대 */
+  .tap { padding:.625rem .875rem; border-radius:.75rem; }
+  .tap:active { opacity:.75; }
+  .btn { min-height:44px; min-width:44px; }
+
+  /* 링크 탭 하이라이트 제거(iOS) */
+  a { -webkit-tap-highlight-color: rgba(0,0,0,0); }
+
+  /* 가로 스크롤 탭 바 */
+  .scroll-snap-x { scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+  .snap { scroll-snap-align: start; }
+
+  /* 상단 고정 바(원하면 사용) */
+  .sticky-top { position: sticky; top: env(safe-area-inset-top,0); z-index: 50; background:#fff; }
+
+  /* 카드 터치 타깃 */
+  .card { min-height:44px; }
+  .muted { color:#6b7280; font-size:.85rem; }
+</style>
+
+<style>
+  :root{
+    --bg:#f6f7fb; --surface:#fff; --text:#222; --muted:#6b7280;
+    --primary:#1f3a93; --primary-weak:#e8eefc; --border:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+  .container{max-width:1100px;margin:0 auto;padding:12px}
+
+  /* Main tabs */
+  .tabs{display:flex;gap:8px;position:sticky;top:0;background:var(--bg);padding:12px 0;z-index:10}
+  .tab{flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);cursor:pointer;font-weight:600}
+  .tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .panel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px}
+  .panel.active{display:block}
+
+  /* Subtabs */
+  .subtabs-wrap{margin:4px 0 12px 0}
+  .subtabs{display:flex;gap:8px;overflow:auto;padding-bottom:6px}
+  .subtab{flex:0 0 auto;padding:10px 14px;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer;font-weight:600;white-space:nowrap}
+  .subtab.active{background:var(--primary-weak);border-color:var(--primary);color:var(--primary)}
+  .subpanel{display:none;border:1px dashed var(--border);border-radius:12px;padding:12px;background:#fff;margin-top:8px}
+  .subpanel.active{display:block}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse}
+  th,td{border-bottom:1px solid var(--border);padding:10px;text-align:left;vertical-align:top}
+  th{background:#fafafa;font-weight:700}
+  .muted{color:var(--muted);font-size:0.95rem}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .badge{display:inline-block;background:#eef2ff;border:1px solid #dbeafe;padding:4px 8px;border-radius:999px}
+  textarea{width:100%;resize:vertical}
+  .hidden{display:none}
+
+  /* --- 방별 묶음 보기 스타일 --- */
+  .rooms-group-table { width:100%; border-collapse:separate; border-spacing:0; table-layout: fixed; }
+  .rooms-group-table th, .rooms-group-table td { border:1px solid var(--border); padding:10px; vertical-align:top; background:#fff; }
+  .rooms-group-table th { background:#fafafa; }
+
+  .roomcell { width: 120px; font-weight:700; text-align:center; }
+  .roomcell .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid #e5e7eb; background:#f9fafb; color:#374151; }
+  .room-row-sep td { padding:0; border:none; background:transparent; height:8px; }
+
+  .studentcell { min-width: 200px; }
+  .studentbox { border:1px solid var(--border); border-radius:10px; padding:8px; background:#ffffff; }
+  .studentbox .name { font-weight:700; }
+  .studentbox .phones { font-size: 0.95rem; line-height:1.4; margin-top:4px; }
+  .studentbox .phones a { text-decoration:none; font-weight:600; }
+
+  /* 여/남 방 색상(호실 큰 셀만 강조) */
+  .room-female .roomcell { background: #fff1f2; }   /* pink-50 */
+  .room-male   .roomcell { background: #eff6ff; }   /* blue-50 */
+</style>
+
+<script>
+  /* ======= Generic helpers ======= */
+  function openTab(name){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id===name));
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function openSub(scopeId, subId){
+    const scope = document.getElementById(scopeId);
+    if(!scope) return;
+    scope.querySelectorAll('.subtab').forEach(s=>s.classList.toggle('active', s.dataset.sub===subId));
+    scope.querySelectorAll('.subpanel').forEach(p=>p.classList.toggle('active', p.id===subId));
+  }
+  function formatPhone(d){
+    const digits = (d||'').replace(/[^\d]/g,'');
+    if(digits.length===11 && digits.startsWith('010')) return `010-${digits.slice(3,7)}-${digits.slice(7)}`;
+    if(digits.length===10 && digits.startsWith('02')) return `02-${digits.slice(2,6)}-${digits.slice(6)}`;
+    if(digits.length===10) return `${digits.slice(0,3)}-${digits.slice(3,6)}-${digits.slice(6)}`;
+    return d||'';
+  }
+
+  /* ======= 일정 탭 ======= */
+  function showDayTab(id){
+    document.querySelectorAll('.day-tab-content').forEach(el=>el.classList.add('hidden'));
+    document.getElementById(id+'-content').classList.remove('hidden');
+    ['day-1','day-2','day-3','day-4'].forEach(k=>{
+      const b=document.getElementById(k+'-tab');
+      if(!b) return;
+      if(k===id){ b.classList.add('text-blue-600','border-b-2','border-blue-600'); b.classList.remove('text-gray-500'); }
+      else{ b.classList.remove('text-blue-600','border-b-2','border-blue-600'); b.classList.add('text-gray-500'); }
+    });
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function showThemeTab(id){
+    document.querySelectorAll('.theme-tab-content').forEach(el=>el.classList.add('hidden'));
+    document.getElementById(id+'-content').classList.remove('hidden');
+    ['healing','activity-a','activity-b'].forEach(k=>{
+      const b=document.getElementById(k+'-tab');
+      if(!b) return;
+      if(k===id){ b.classList.add('border-b-2'); b.classList.remove('text-gray-500'); }
+      else{ b.classList.remove('border-b-2'); b.classList.add('text-gray-500'); }
+    });
+  }
+  function showGroupTab(id){
+    document.querySelectorAll('.group-tab-content').forEach(el=>el.classList.add('hidden'));
+    document.getElementById(id+'-content').classList.remove('hidden');
+    ['group-1','group-2'].forEach(k=>{
+      const b=document.getElementById(k+'-tab');
+      if(!b) return;
+      if(k===id){ b.classList.add('border-b-2','text-orange-600'); b.classList.remove('text-gray-500'); }
+      else{ b.classList.remove('border-b-2','text-orange-600'); b.classList.add('text-gray-500'); }
+    });
+  }
+  function addScheduleItem(scope){
+    const wrap = document.getElementById(`${scope}-schedule`);
+    if(!wrap) return;
+    const color =
+      scope.startsWith('day-1') ? 'blue' :
+      scope.startsWith('day-2') ? 'green' :
+      scope.startsWith('healing') ? 'green' :
+      scope.startsWith('activity-a') ? 'blue' :
+      scope.startsWith('activity-b') ? 'purple' :
+      scope.startsWith('group-1') ? 'orange' :
+      scope.startsWith('group-2') ? 'yellow' : 'gray';
+
+    const div=document.createElement('div');
+    div.className='flex items-start space-x-4 schedule-item';
+    div.innerHTML = `
+      <input type="time" class="bg-${color}-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+      <input type="text" placeholder="내용 입력" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-${color}-600 focus:outline-none p-1">
+      <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+    `;
+    wrap.appendChild(div);
+  }
+
+  /* ======= 방배정 업로더 + 보기 전환 ======= */
+  let roomsTabs, roomsPanels, roomsScopeId='rooms-scope';
+  function ensureRoomsRefs(){
+    const scope = document.getElementById(roomsScopeId);
+    roomsTabs = scope.querySelector('.subtabs');
+    roomsPanels = document.getElementById('rooms-panels');
+  }
+  function sanitizeClassName(raw){
+    if(!raw) return null;
+    let s = String(raw).trim()
+      .replace(/학년/g,'-')
+      .replace(/반/g,'')
+      .replace(/\s+/g,'');
+    // 2학년1 -> 2-1, 21 -> 2-1 형태로 쓰고 싶다면 주석 해제 가능 (지금은 입력 그대로 사용)
+    return s;
+  }
+  function displayClassLabel(cn){ return cn.includes('-') ? `${cn}반` : `${cn}반`; }
+
+  function getOrCreateRoomPanel(classKey){
+    ensureRoomsRefs();
+    const pid = `class-${classKey}`;
+    let panel = document.getElementById(pid);
+    if(panel) return panel;
+
+    // 탭 버튼
+    const b=document.createElement('button');
+    b.className='subtab';
+    b.dataset.sub=pid;
+    b.textContent=displayClassLabel(classKey);
+    b.addEventListener('click', ()=>openSub(roomsScopeId, pid));
+    roomsTabs.appendChild(b);
+
+    // 패널 + 보기 전환 컨트롤
+    panel=document.createElement('div');
+    panel.className='subpanel';
+    panel.id=pid;
+    panel.innerHTML=`
+      <div class="row" style="margin-bottom:8px">
+        <div>
+          <strong>${displayClassLabel(classKey)} 방배정</strong>
+          <span class="muted">(개인별/방별 전환 가능)</span>
+        </div>
+        <div>
+          <button class="subtab" id="${pid}-view-indiv" onclick="switchRoomView('${pid}','indiv')">개인별 보기</button>
+          <button class="subtab" id="${pid}-view-room"  onclick="switchRoomView('${pid}','room')">방별 묶음</button>
+        </div>
+      </div>
+      <table class="autotel" data-view="indiv">
+        <thead><tr><th>호실</th><th>번호</th><th>성명</th><th>학생 휴대전화</th><th>보호자</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    `;
+    roomsPanels.appendChild(panel);
+
+    // 기본 버튼 활성화(처음엔 개인별)
+    document.getElementById(`${pid}-view-indiv`).classList.add('active');
+    return panel;
+  }
+
+  function splitLines(raw){
+    return raw
+      .replace(/\r\n/g,'\n').replace(/\v|\f|\r/g,'\n')
+      .split('\n').map(x=>x.trim()).filter(Boolean);
+  }
+
+  function detectClassFromText(raw){
+    const mDash = raw.match(/(\d+\s*-\s*\d+)\s*반/);
+    if(mDash) return sanitizeClassName(mDash[1].replace(/\s*/g,''));
+    const mHak = raw.match(/(\d+)\s*학년\s*(\d+)\s*반/);
+    if(mHak) return `${mHak[1]}-${mHak[2]}`;
+    const mOnly = raw.match(/(\d+)\s*-\s*(\d+)/);
+    if(mOnly) return `${mOnly[1]}-${mOnly[2]}`;
+    const mSingle = raw.match(/(?:^|[<\s])(\d+)\s*반/);
+    if(mSingle) return sanitizeClassName(mSingle[1]);
+    return null;
+  }
+
+  // 한 줄 파싱(성별/전화/호실/번호/이름)
+  function parseRoomLine(line){
+    const s=line.replace(/\s+/g,' ').trim();
+    if(!s) return null;
+
+    // 성별
+    let gender = null;
+    if(/여학생|여\b/i.test(s)) gender = 'F';
+    else if(/남학생|남\b/i.test(s)) gender = 'M';
+
+    // 호실(B501 등 허용)
+    let room=null; const mR = s.match(/([A-Za-z]?\d{1,4})\s*호?/); if(mR) room = mR[1];
+
+    // 전화들
+    const phones = s.match(/(\+?82-?|0)\d[\d-]{7,}/g) || [];
+    const stuPhone = phones[0] ? phones[0].replace(/[^\d+]/g,'') : '';
+    const parPhone = phones[1] ? phones[1].replace(/[^\d+]/g,'') : '';
+
+    // 잡다 제거 후 번호+이름
+    let cleaned = s
+      .replace(/\(.*?\)/g,' ')
+      .replace(/담당\s*[:：]?\s*[^\s)]+/g,' ')
+      .replace(/더블|싱글|트윈|남학생|여학생|남|여/gi,' ')
+      .replace(/([A-Za-z]?\d{1,4})\s*호?/,' ')
+      .replace(/(\+?82-?|0)\d[\d-]{7,}/g,' ')
+      .replace(/\s+/g,' ').trim();
+
+    let num=null, name='';
+    const mNumName = cleaned.match(/^(\d{1,3})\s+(.+)$/);
+    if(mNumName){
+      num = mNumName[1];
+      name = mNumName[2].replace(/^\*+|^★+/,'').replace(/\s*★$/,'').trim();
+    }else{
+      name = cleaned;
+    }
+
+    if(!room && !name && !stuPhone && !parPhone) return null;
+    return { room, num, name, stuPhone, parPhone, gender };
+  }
+
+  // 개인별 테이블 렌더
+  function clearTbody(tbody){ while(tbody.firstChild) tbody.removeChild(tbody.firstChild); }
+  function renderIndiv(panel, rows){
+    const table = panel.querySelector('table');
+    table.classList.remove('rooms-group-table');
+    const thead = table.querySelector('thead');
+    thead.innerHTML = `<tr><th>호실</th><th>번호</th><th>성명</th><th>학생 휴대전화</th><th>보호자</th></tr>`;
+    const tbody = table.querySelector('tbody');
+    clearTbody(tbody);
+    rows.forEach(r=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML = `
+        <td>${r.room||''}</td>
+        <td>${r.num||''}</td>
+        <td>${r.name||''}</td>
+        <td>${r.stuPhone ? `<a href="tel:${r.stuPhone.replace(/[^\d+]/g,'')}">${formatPhone(r.stuPhone)}</a>`:''}</td>
+        <td>${r.parPhone ? `<a href="tel:${r.parPhone.replace(/[^\d+]/g,'')}">${formatPhone(r.parPhone)}</a>`:''}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+    table.setAttribute('data-view','indiv');
+  }
+  function readIndivRows(panel){
+    const rows = [];
+    panel.querySelectorAll('tbody tr').forEach(tr=>{
+      const tds = tr.querySelectorAll('td');
+      rows.push({
+        room: tds[0]?.textContent.trim() || '',
+        num:  tds[1]?.textContent.trim() || '',
+        name: tds[2]?.textContent.trim() || '',
+        stuPhone: (tds[3]?.textContent.trim() || '').replace(/[^\d+]/g,''),
+        parPhone: (tds[4]?.textContent.trim() || '').replace(/[^\d+]/g,''),
+      });
+    });
+    return rows;
+  }
+  function groupByRoom(rows){
+    const map = {};
+    rows.forEach(r=>{
+      const key = r.room || '(미배정)';
+      if(!map[key]) map[key] = [];
+      map[key].push(r);
+    });
+    return map;
+  }
+  function roomGenderFromRows(list){
+    let hasF = list.some(r => r.gender === 'F');
+    let hasM = list.some(r => r.gender === 'M');
+    if(hasF && !hasM) return 'F';
+    if(hasM && !hasF) return 'M';
+    if(hasF && hasM) return 'F'; // 혼용시 F 우선
+    return null;
+  }
+  function studentCellHTML(r){
+    if(!r) return '';
+    const nm  = (r.name||'').replace(/^★\s*/,'');
+    const num = r.num ? `<span class="muted" style="margin-left:6px">(${r.num})</span>` : '';
+    const stu = r.stuPhone ? formatPhone(r.stuPhone) : '';
+    const par = r.parPhone ? formatPhone(r.parPhone) : '';
+    const stuA = r.stuPhone ? `<a href="tel:${r.stuPhone.replace(/[^\d+]/g,'')}">${stu}</a>` : '';
+    const parA = r.parPhone ? `<a href="tel:${r.parPhone.replace(/[^\d+]/g,'')}">${par}</a>` : '';
+    const phoneLine = [stuA, parA].filter(Boolean).join(' / ');
+    return `
+      <div class="studentbox">
+        <div class="name">${nm}${num}</div>
+        <div class="phones">${phoneLine || ''}</div>
+      </div>
+    `;
+  }
+
+  /* ✅ 방별 묶음: 반 내 최대 인원수에 맞춰 헤더/칸 자동 조정 */
+  function renderGrouped(panel, rows){
+    const table = panel.querySelector('table');
+    const tbody = panel.querySelector('tbody');
+
+    const grouped = groupByRoom(rows);
+    const rooms = Object.keys(grouped).sort();
+    const maxCols = Math.max(0, ...rooms.map(rm => grouped[rm].length));
+
+    table.classList.add('rooms-group-table');
+
+    // 헤더: 호실 + 학생1..학생N
+    const thead = table.querySelector('thead');
+    const studentHeads = Array.from({length:maxCols}, (_,i)=>`<th>학생 ${i+1}</th>`).join('');
+    thead.innerHTML = `<tr><th style="width:120px">호실</th>${studentHeads}</tr>`;
+
+    // 본문
+    tbody.innerHTML = '';
+    rooms.forEach(room=>{
+      const list = grouped[room];
+      const gender = roomGenderFromRows(list);
+      const roomClass = gender==='F' ? 'room-female' : (gender==='M' ? 'room-male' : '');
+
+      const tr = document.createElement('tr');
+      tr.className = roomClass;
+
+      const tdRoom = document.createElement('td');
+      tdRoom.className = 'roomcell';
+      tdRoom.innerHTML = `
+        <div>${room}호</div>
+        ${gender ? `<div style="margin-top:6px"><span class="tag">${gender==='F'?'여학생방':'남학생방'}</span></div>` : ''}
+        <div class="muted" style="margin-top:6px">인원 ${list.length}명</div>
+      `;
+      tr.appendChild(tdRoom);
+
+      for(let i=0;i<maxCols;i++){
+        const td = document.createElement('td');
+        td.className = 'studentcell';
+        td.innerHTML = studentCellHTML(list[i]);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+
+      // 방 사이 여백
+      const sep = document.createElement('tr');
+      sep.className = 'room-row-sep';
+      sep.innerHTML = `<td colspan="${1+maxCols}"></td>`;
+      tbody.appendChild(sep);
+    });
+
+    table.setAttribute('data-view','room');
+  }
+
+  function switchRoomView(panelId, mode){
+    const panel = document.getElementById(panelId);
+    if(!panel) return;
+    const table = panel.querySelector('table');
+
+    // 버튼 스타일
+    ['indiv','room'].forEach(m=>{
+      const btn = document.getElementById(`${panelId}-view-${m}`);
+      if(!btn) return;
+      if(m===mode) btn.classList.add('active'); else btn.classList.remove('active');
+    });
+
+    if(mode === 'room'){
+   // ✅ 원본 캐시가 있으면 성별 포함 rows 사용 → 색상 유지
+   const baseRows = (panel._rawRowsCache && Array.isArray(panel._rawRowsCache) && panel._rawRowsCache.length)
+    ? panel._rawRowsCache
+     : (function(){
+         // 캐시가 없다면, 표에서 읽어서라도 구성(성별 없음)
+         const tmp = [];
+        panel.querySelectorAll('tbody tr').forEach(tr=>{
+          const tds = tr.querySelectorAll('td');
+          tmp.push({
+             room: tds[0]?.textContent.trim() || '',
+             num:  tds[1]?.textContent.trim() || '',
+             name: tds[2]?.textContent.trim() || '',
+             stuPhone: (tds[3]?.textContent.replace(/[^\d]/g,'') || ''),
+             parPhone: (tds[4]?.textContent.replace(/[^\d]/g,'') || ''),
+           });
+         });
+         return tmp;
+       })();
+
+   renderGrouped(panel, baseRows);
+ }else{
+   // 개인별 보기로 되돌릴 때
+   const cache = panel._rawRowsCache;
+   if(cache && Array.isArray(cache)){
+     renderIndiv(panel, cache);
+   }else{
+     alert('개인별 원본 데이터를 찾지 못했어요. 업로더로 다시 변환해 주세요.');
+   }
+ }
+}
+  
+
+  // 업로더 메인
+  function importRoomsFromPaste(){
+    ensureRoomsRefs();
+    const raw = document.getElementById('rooms-uploader-input').value || '';
+    if(!raw.trim()){ alert('붙여넣은 내용이 비어 있습니다.'); return; }
+
+    const manual = (document.getElementById('rooms-uploader-manual').value || '').trim();
+    let classKey = manual ? sanitizeClassName(manual) : detectClassFromText(raw);
+    if(!classKey){
+      alert('반 이름을 찾지 못했습니다. 상단 입력창에 예: "2-1" 또는 "2학년1반"을 입력하거나, 붙여넣기에 "2-1반" 문구를 포함시켜 주세요.');
+      return;
+    }
+
+    const lines = splitLines(raw);
+    const rows = [];
+    lines.forEach(line=>{
+      if(/(\d+\s*-\s*\d+|\d+)\s*학년?\s*\d*\s*반/.test(line)) return;
+      const rec = parseRoomLine(line);
+      if(rec) rows.push(rec);
+    });
+
+    if(rows.length===0){
+      alert('방배정 행을 찾지 못했어요.\n예: "601 여학생 3 김민지 ★ 010-xxxx-xxxx 010-xxxx-xxxx" 형태면 잘 인식됩니다.');
+      return;
+    }
+
+    const panel = getOrCreateRoomPanel(classKey);
+    // 개인별로 먼저 렌더 + 원본 캐시 저장
+    renderIndiv(panel, rows);
+    panel._rawRowsCache = rows.slice();
+
+    // 기본 보기 = 방별 묶음으로 바로 전환
+    const pid = `class-${classKey}`;
+    switchRoomView(pid, 'room');
+    openTab('rooms'); openSub(roomsScopeId, pid);
+    document.getElementById(`${pid}-view-room`).classList.add('active');
+  }
+
+  function roomsClearCurrent(){
+    ensureRoomsRefs();
+    const manual = (document.getElementById('rooms-uploader-manual').value || '').trim();
+    if(!manual){ alert('위에 반 이름을 입력한 뒤 비우기를 눌러주세요. 예: 2-1'); return; }
+    const classKey = sanitizeClassName(manual);
+    if(!classKey){ alert('반 이름 형식을 확인해주세요. 예: 2-1, 1, 3-7'); return; }
+    const pid = `class-${classKey}`;
+    const panel = document.getElementById(pid);
+    if(!panel){ alert(`${displayClassLabel(classKey)} 패널이 아직 없습니다. 먼저 표를 생성해 주세요.`); return; }
+    const tbody = panel.querySelector('tbody'); if(tbody){ tbody.innerHTML=''; }
+    panel._rawRowsCache = [];
+    alert(`${displayClassLabel(classKey)} 표를 비웠습니다.`);
+  }
+
+  document.addEventListener('DOMContentLoaded', ()=>{
+    openTab('schedule');
+    showDayTab('day-1'); showThemeTab('healing'); showGroupTab('group-1');
+
+    // ── 씨앗 데이터: 2-1반 (성별 포함) ──
+    ensureRoomsRefs();
+    const initKey='2-1';
+    const initPanel = getOrCreateRoomPanel(initKey);
+    const seedRows = [
+      {room:'601', num:'3',  name:'★ 김민지', stuPhone:'01073725896', parPhone:'01025595896', gender:'F'},
+      {room:'601', num:'7',  name:'노채원',   stuPhone:'01057025345', parPhone:'01055425345', gender:'F'},
+      {room:'620', num:'2',  name:'김가은',   stuPhone:'01058777955', parPhone:'01025187955', gender:'F'},
+      {room:'620', num:'4',  name:'★ 김지민', stuPhone:'01073844737', parPhone:'01088514737', gender:'F'},
+      {room:'620', num:'13', name:'선희주',   stuPhone:'01063086723', parPhone:'01063016723', gender:'F'},
+      {room:'620', num:'22', name:'이주영',   stuPhone:'01027740969', parPhone:'01089190969', gender:'F'},
+      {room:'621', num:'16', name:'★ 송시연', stuPhone:'01090842920', parPhone:'01094602920', gender:'F'},
+      {room:'621', num:'19', name:'윤시우',   stuPhone:'01096585660', parPhone:'01030435660', gender:'F'},
+      {room:'622', num:'26', name:'★ 정유리', stuPhone:'01089630297', parPhone:'01031894774', gender:'F'},
+      {room:'622', num:'27', name:'조세연',   stuPhone:'01048265852', parPhone:'01083391344', gender:'F'},
+      {room:'622', num:'29', name:'최유니',   stuPhone:'01057295968', parPhone:'01023478086', gender:'F'},
+      {room:'B501',num:'9',  name:'박강재',   stuPhone:'01028190162', parPhone:'01065651189', gender:'M'},
+      {room:'B501',num:'20', name:'윤준호',   stuPhone:'01038178215', parPhone:'01035798215', gender:'M'},
+      {room:'B501',num:'23', name:'이지한',   stuPhone:'01029273092', parPhone:'01051348791', gender:'M'},
+      {room:'B501',num:'28', name:'★ 조재환', stuPhone:'01040681765', parPhone:'01020064666', gender:'M'},
+      {room:'B502',num:'10', name:'박지원',   stuPhone:'01027487095', parPhone:'01048447789', gender:'M'},
+      {room:'B502',num:'11', name:'백경민',   stuPhone:'01049932852', parPhone:'01027602852', gender:'M'},
+      {room:'B502',num:'17', name:'★ 안석범', stuPhone:'01092982466', parPhone:'01047214484', gender:'M'},
+      {room:'B502',num:'25', name:'임승희',   stuPhone:'01037979855', parPhone:'01034349855', gender:'M'},
+      {room:'B503',num:'1',  name:'강민찬',   stuPhone:'01026099016', parPhone:'01035789016', gender:'M'},
+      {room:'B503',num:'8',  name:'문민우',   stuPhone:'01046701915', parPhone:'01035691915', gender:'M'},
+      {room:'B503',num:'21', name:'윤휘식',   stuPhone:'01097578742', parPhone:'01046888742', gender:'M'},
+      {room:'B503',num:'24', name:'★ 이지훈', stuPhone:'01068617802', parPhone:'01039147802', gender:'M'},
+      {room:'B507',num:'6',  name:'김현준',   stuPhone:'01049377804', parPhone:'01049277804', gender:'M'},
+      {room:'B507',num:'15', name:'★ 손교창', stuPhone:'01076310364', parPhone:'01053770364', gender:'M'},
+      {room:'B507',num:'18', name:'여민준',   stuPhone:'01058230255', parPhone:'01033580255', gender:'M'},
+      {room:'B507',num:'30', name:'탁연우',   stuPhone:'01056549541', parPhone:'01023459541', gender:'M'},
+    ];
+    // 개인별로 먼저 그리고 캐시 저장
+    renderIndiv(initPanel, seedRows);
+    initPanel._rawRowsCache = seedRows.slice();
+    // 기본 보기: 방별 묶음
+    switchRoomView(`class-${initKey}`, 'room');
+    document.getElementById(`class-${initKey}-view-room`)?.classList.add('active');
+    openSub(roomsScopeId, `class-${initKey}`);
+// ── 씨앗 데이터: 2-2반 ──
+{
+  const classKey = '2-2';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // B307 (여학생)
+    {room:'B307', num:'16', name:'박재은',       stuPhone:'01035897443', parPhone:'01086277444', gender:'F'},
+    {room:'B307', num:'28', name:'★ 이주은',     stuPhone:'01074506741', parPhone:'01080066741', gender:'F'},
+    {room:'B307', num:'29', name:'조예슬',       stuPhone:'01081094151', parPhone:'01093024151', gender:'F'},
+
+    // 603 (여학생)
+    {room:'603',  num:'1',  name:'★ 강여준',     stuPhone:'01049636255', parPhone:'01090886255', gender:'F'},
+    {room:'603',  num:'8',  name:'김보영',       stuPhone:'01076185845', parPhone:'01065945845', gender:'F'},
+
+    // 605 (여학생)
+    {room:'605',  num:'10', name:'★ 김원영',     stuPhone:'01092331918', parPhone:'01085031915', gender:'F'},
+    {room:'605',  num:'22', name:'유수린',       stuPhone:'01077319774', parPhone:'01077209774', gender:'F'},
+
+    // 606 (여학생)
+    {room:'606',  num:'18', name:'★ 부명진',     stuPhone:'01053664527', parPhone:'01055064425', gender:'F'},
+    {room:'606',  num:'19', name:'손유리',       stuPhone:'01055313325', parPhone:'01058793324', gender:'F'},
+
+    // B505 (남학생)
+    {room:'B505', num:'13', name:'★ 남휘준',     stuPhone:'01048795436', parPhone:'01047755436', gender:'M'},
+    {room:'B505', num:'25', name:'이민호',       stuPhone:'01045724270', parPhone:'01028414990', gender:'M'},
+    {room:'B505', num:'30', name:'추영욱',       stuPhone:'01049821804', parPhone:'01045583494', gender:'M'},
+
+    // B506 (남학생)
+    {room:'B506', num:'3',  name:'★ 김건우',     stuPhone:'01086857047', parPhone:'01048411033', gender:'M'},
+    {room:'B506', num:'14', name:'박상언',       stuPhone:'01031093021', parPhone:'01035643021', gender:'M'},
+    {room:'B506', num:'23', name:'윤준희',       stuPhone:'01099439433', parPhone:'01028139433', gender:'M'},
+
+    // B508 (남학생)
+    {room:'B508', num:'2',  name:'강은찬',       stuPhone:'01047317729', parPhone:'01075677729', gender:'M'},
+    {room:'B508', num:'11', name:'김지민',       stuPhone:'01074850017', parPhone:'01025790305', gender:'M'},
+    {room:'B508', num:'17', name:'박한미루',     stuPhone:'01028212967', parPhone:'01048560008', gender:'M'},
+    {room:'B508', num:'26', name:'★ 이상오',     stuPhone:'01096616856', parPhone:'01048747249', gender:'M'},
+
+    // B509 (남학생)
+    {room:'B509', num:'6',  name:'김도균',       stuPhone:'01041463128', parPhone:'01030553128', gender:'M'},
+    {room:'B509', num:'12', name:'김찬영',       stuPhone:'01020866949', parPhone:'01072729180', gender:'M'},
+    {room:'B509', num:'20', name:'★ 안지홍',     stuPhone:'01083853348', parPhone:'01028013347', gender:'M'},
+    {room:'B509', num:'21', name:'유건우',       stuPhone:'01021728072', parPhone:'01091948071', gender:'M'},
+
+    // B512 (남학생)
+    {room:'B512', num:'9',  name:'김석준',       stuPhone:'01083879917', parPhone:'01065635610', gender:'M'},
+    {room:'B512', num:'15', name:'박신후',       stuPhone:'01039769480', parPhone:'01039019480', gender:'M'},
+    {room:'B512', num:'27', name:'★ 이정인',     stuPhone:'01045768336', parPhone:'01071038336', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 2-2 탭을 바로 보고 싶다면 아래 한 줄도 추가
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-3반 ──
+{
+  const classKey = '2-3';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 618 (여학생)
+    {room:'618', num:'12', name:'김지안',       stuPhone:'01084437292', parPhone:'01040494618', gender:'F'},
+    {room:'618', num:'17', name:'신주연',       stuPhone:'01083425077', parPhone:'01071905077', gender:'F'},
+    {room:'618', num:'25', name:'★ 조하윤',     stuPhone:'01050940740', parPhone:'01087380740', gender:'F'},
+
+    // 619 (여학생)
+    {room:'619', num:'8',  name:'김민지',       stuPhone:'01050423693', parPhone:'01046457922', gender:'F'},
+    {room:'619', num:'15', name:'서유은',       stuPhone:'01064642944', parPhone:'01030432944', gender:'F'},
+    {room:'619', num:'24', name:'★ 조하경',     stuPhone:'01051912375', parPhone:'01068642375', gender:'F'},
+
+    // 623 (여학생)
+    {room:'623', num:'10', name:'김수빈',       stuPhone:'01062716768', parPhone:'01091766768', gender:'F'},
+    {room:'623', num:'11', name:'김윤지',       stuPhone:'01059666921', parPhone:'01026991228', gender:'F'},
+    {room:'623', num:'23', name:'★ 조서은',     stuPhone:'01077402091', parPhone:'01085402091', gender:'F'},
+
+    // B510 (남학생)
+    {room:'B510', num:'1',  name:'★ 고지원',    stuPhone:'01099368514', parPhone:'01025909085', gender:'M'},
+    {room:'B510', num:'6',  name:'김민준',       stuPhone:'01049926654', parPhone:'01094723104', gender:'M'},
+    {room:'B510', num:'19', name:'이예준',       stuPhone:'01056068203', parPhone:'01091088203', gender:'M'},
+    {room:'B510', num:'21', name:'장우혁',       stuPhone:'01083403879', parPhone:'01035573879', gender:'M'},
+
+    // B511 (남학생)
+    {room:'B511', num:'2',  name:'김건우',       stuPhone:'01082175845', parPhone:'01065945845', gender:'M'},
+    {room:'B511', num:'20', name:'이재찬',       stuPhone:'01029249251', parPhone:'01095049251', gender:'M'},
+    {room:'B511', num:'27', name:'★ 최세원',     stuPhone:'01048289993', parPhone:'01094273278', gender:'M'},
+    {room:'B511', num:'30', name:'허정우',       stuPhone:'01086380813', parPhone:'01085700813', gender:'M'},
+
+    // B513 (남학생)
+    {room:'B513', num:'3',  name:'김나균',       stuPhone:'01086889656', parPhone:'01076318080', gender:'M'},
+    {room:'B513', num:'4',  name:'★ 김대현',     stuPhone:'01030681476', parPhone:'01073961476', gender:'M'},
+    {room:'B513', num:'5',  name:'김동윤',       stuPhone:'01049093273', parPhone:'01022128348', gender:'M'},
+    {room:'B513', num:'29', name:'최평진',       stuPhone:'01074719664', parPhone:'01036409664', gender:'M'},
+
+    // B515 (남학생)
+    {room:'B515', num:'6',  name:'★ 김민재',     stuPhone:'01088512543', parPhone:'01039552543', gender:'M'},
+    {room:'B515', num:'22', name:'장현석',       stuPhone:'01095491325', parPhone:'01030003550', gender:'M'},
+    {room:'B515', num:'26', name:'진동현',       stuPhone:'01048510154', parPhone:'01091921192', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 바로 2-3 탭을 보고 싶다면 아래 한 줄 주석 해제
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-4반 ──
+{
+  const classKey = '2-4';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 612 (여학생, 2명)
+    {room:'612', num:'7',  name:'★ 민정현', stuPhone:'01075524748', parPhone:'01025594748', gender:'F'},
+    {room:'612', num:'25', name:'주수현',   stuPhone:'01073214794', parPhone:'01090953136', gender:'F'},
+
+    // 613 (여학생, 3명)
+    {room:'613', num:'16', name:'이서영',   stuPhone:'01041302293', parPhone:'01041232293', gender:'F'},
+    {room:'613', num:'20', name:'장예진',   stuPhone:'01080779297', parPhone:'01045589297', gender:'F'},
+    {room:'613', num:'21', name:'★ 전은',   stuPhone:'01082137328', parPhone:'01094887328', gender:'F'},
+
+    // 615 (여학생, 3명)
+    {room:'615', num:'15', name:'이도경',   stuPhone:'01059587764', parPhone:'01049301164', gender:'F'},
+    {room:'615', num:'17', name:'★ 이정연', stuPhone:'01056951807', parPhone:'01072001807', gender:'F'},
+    {room:'615', num:'26', name:'최서영',   stuPhone:'01048646433', parPhone:'01062366433', gender:'F'},
+
+    // 616 (여학생, 3명)
+    {room:'616', num:'4',  name:'★ 김민진', stuPhone:'01058913166', parPhone:'01077460077', gender:'F'},
+    {room:'616', num:'10', name:'서유영',   stuPhone:'01040360604', parPhone:'01087898207', gender:'F'},
+    {room:'616', num:'18', name:'이현서',   stuPhone:'01033223447', parPhone:'01045903447', gender:'F'},
+
+    // B601 (남학생, 4명)
+    {room:'B601', num:'3',  name:'김민준',   stuPhone:'01031457399', parPhone:'01041127399', gender:'M'},
+    {room:'B601', num:'12', name:'송시혁',   stuPhone:'01036224870', parPhone:'01048224870', gender:'M'},
+    {room:'B601', num:'28', name:'★ 허승리', stuPhone:'01064992592', parPhone:'01085302592', gender:'M'},
+    {room:'B601', num:'29', name:'홍승범',   stuPhone:'01086367681', parPhone:'01095024492', gender:'M'},
+
+    // B602 (남학생, 4명)
+    {room:'B602', num:'9',  name:'배주호',   stuPhone:'01083445752', parPhone:'01088995752', gender:'M'},
+    {room:'B602', num:'11', name:'★ 선광민', stuPhone:'01056323685', parPhone:'01033365417', gender:'M'},
+    {room:'B602', num:'22', name:'정세윤',   stuPhone:'01027439977', parPhone:'01067629987', gender:'M'},
+    {room:'B602', num:'24', name:'정재훈',   stuPhone:'01095130582', parPhone:'01062835213', gender:'M'},
+
+    // B603 (남학생, 4명)
+    {room:'B603', num:'2',  name:'김대연',   stuPhone:'01047190838', parPhone:'01093437782', gender:'M'},
+    {room:'B603', num:'5',  name:'김하민',   stuPhone:'01082219807', parPhone:'01055979807', gender:'M'},
+    {room:'B603', num:'19', name:'이현준',   stuPhone:'01086814764', parPhone:'01038394764', gender:'M'},
+    {room:'B603', num:'27', name:'★ 최은호', stuPhone:'01083792604', parPhone:'01085152604', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-4 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-5반 ──
+{
+  const classKey = '2-5';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 501 (여학생, 2명)
+    {room:'501', num:'16', name:'★ 송해나', stuPhone:'01056049076', parPhone:'01056349076', gender:'F'},
+    {room:'501', num:'30', name:'고은서',   stuPhone:'01023032289', parPhone:'01066502289', gender:'F'},
+
+    // 502 (여학생, 2명)
+    {room:'502', num:'3',  name:'★ 강주현', stuPhone:'01090339551', parPhone:'01083389551', gender:'F'},
+    {room:'502', num:'13', name:'백지혜',   stuPhone:'01039474355', parPhone:'01048484355', gender:'F'},
+
+    // 503 (여학생, 2명)
+    {room:'503', num:'4',  name:'구서형',   stuPhone:'01038848189', parPhone:'01020488189', gender:'F'},
+    {room:'503', num:'18', name:'★ 양다연', stuPhone:'01087980517', parPhone:'01051071517', gender:'F'},
+
+    // 505 (여학생, 2명)
+    {room:'505', num:'10', name:'★ 박소현', stuPhone:'01092802047', parPhone:'01045501873', gender:'F'},
+    {room:'505', num:'12', name:'박지민',   stuPhone:'01055870494', parPhone:'01033533427', gender:'F'},
+
+    // 506 (여학생, 2명)
+    {room:'506', num:'20', name:'이가연',   stuPhone:'01055817325', parPhone:'01075080312', gender:'F'},
+    {room:'506', num:'25', name:'★ 전한비', stuPhone:'01022627019', parPhone:'01082297019', gender:'F'},
+
+    // 507 (여학생, 2명)
+    {room:'507', num:'11', name:'★ 박재이', stuPhone:'01039677964', parPhone:'01054107964', gender:'F'},
+    {room:'507', num:'29', name:'허서연',   stuPhone:'01028531765', parPhone:'01046191760', gender:'F'},
+
+    // 508 (여학생, 2명)
+    {room:'508', num:'5',  name:'권보경',   stuPhone:'01087059592', parPhone:'01087259592', gender:'F'},
+    {room:'508', num:'21', name:'★ 이도경', stuPhone:'01063129559', parPhone:'01054389559', gender:'F'},
+
+    // 509 (여학생, 2명)
+    {room:'509', num:'19', name:'★ 염아린', stuPhone:'01084809275', parPhone:'01031989275', gender:'F'},
+    {room:'509', num:'23', name:'이소윤',   stuPhone:'01088203472', parPhone:'01093333472', gender:'F'},
+
+    // B607 (남학생, 4명)
+    {room:'B607', num:'15', name:'송인성',   stuPhone:'01029321186', parPhone:'01046551186', gender:'M'},
+    {room:'B607', num:'17', name:'신지웅',   stuPhone:'01052236143', parPhone:'01071136143', gender:'M'},
+    {room:'B607', num:'22', name:'★ 이동영', stuPhone:'01022463541', parPhone:'01049414589', gender:'M'},
+    {room:'B607', num:'26', name:'정준서',   stuPhone:'01062938392', parPhone:'01023308392', gender:'M'},
+
+    // B608 (남학생, 4명)
+    {room:'B608', num:'7',  name:'김강민',   stuPhone:'01072460813', parPhone:'01053970228', gender:'M'},
+    {room:'B608', num:'14', name:'★ 서지호', stuPhone:'01057750455', parPhone:'01048730455', gender:'M'},
+    {room:'B608', num:'24', name:'이유안',   stuPhone:'01048450571', parPhone:'01028110571', gender:'M'},
+    {room:'B608', num:'28', name:'한진우',   stuPhone:'01067837736', parPhone:'01025967736', gender:'M'},
+
+    // B609 (남학생, 4명)
+    {room:'B609', num:'1',  name:'강민우',   stuPhone:'01062401467', parPhone:'01087311467', gender:'M'},
+    {room:'B609', num:'6',  name:'★ 권호승', stuPhone:'01035859460', parPhone:'01094119460', gender:'M'},
+    {room:'B609', num:'8',  name:'김건우',   stuPhone:'01058507207', parPhone:'01022724444', gender:'M'},
+    {room:'B609', num:'9',  name:'김동헌',   stuPhone:'01090719050', parPhone:'01029119050', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-5 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-6반 ──
+{
+  const classKey = '2-6';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 518 (여학생, 3명)
+    {room:'518', num:'1',  name:'강지효',     stuPhone:'01037938907', parPhone:'01033678907', gender:'F'},
+    {room:'518', num:'11', name:'★ 박수빈',   stuPhone:'01059064042', parPhone:'01038795274', gender:'F'},
+    {room:'518', num:'12', name:'박예빈',     stuPhone:'01086717024', parPhone:'01093105858', gender:'F'},
+
+    // 519 (여학생, 3명)
+    {room:'519', num:'7',  name:'★ 김화민',   stuPhone:'01071960209', parPhone:'01097560209', gender:'F'},
+    {room:'519', num:'15', name:'배서윤',     stuPhone:'01081201310', parPhone:'01095332582', gender:'F'},
+    {room:'519', num:'29', name:'최희주',     stuPhone:'01067438545', parPhone:'01028438545', gender:'F'},
+
+    // 520 (여학생, 4명)
+    {room:'520', num:'5',  name:'김연우',     stuPhone:'01096544767', parPhone:'01038012190', gender:'F'},
+    {room:'520', num:'24', name:'★ 이지서',   stuPhone:'01087464517', parPhone:'01085314517', gender:'F'},
+    {room:'520', num:'25', name:'이혜원',     stuPhone:'01023987905', parPhone:'01084767905', gender:'F'},
+    {room:'520', num:'26', name:'전혜윤',     stuPhone:'01024295636', parPhone:'01028485636', gender:'F'},
+
+    // 521 (여학생, 2명)
+    {room:'521', num:'22', name:'★ 이준서',   stuPhone:'01089360708', parPhone:'01030013102', gender:'F'},
+    {room:'521', num:'23', name:'이지민',     stuPhone:'01089330879', parPhone:'01047076177', gender:'F'},
+
+    // 522 (여학생, 2명)
+    {room:'522', num:'9',  name:'류아형',     stuPhone:'01031414425', parPhone:'01092064425', gender:'F'},
+    {room:'522', num:'13', name:'★ 박예진',   stuPhone:'01047320566', parPhone:'01054050566', gender:'F'},
+
+    // B610 (남학생, 4명)
+    {room:'B610', num:'2',  name:'고준혁',     stuPhone:'01049683079', parPhone:'01035878318', gender:'M'},
+    {room:'B610', num:'18', name:'송현욱',     stuPhone:'01055119693', parPhone:'01089739693', gender:'M'},
+    {room:'B610', num:'19', name:'★ 양진형',   stuPhone:'01038662774', parPhone:'01034602774', gender:'M'},
+    {room:'B610', num:'28', name:'최성민',     stuPhone:'01064797819', parPhone:'01041177819', gender:'M'},
+
+    // B611 (남학생, 4명)
+    {room:'B611', num:'16', name:'변주상',     stuPhone:'01091383390', parPhone:'01045743390', gender:'M'},
+    {room:'B611', num:'10', name:'박건오',     stuPhone:'01052719870', parPhone:'01049279871', gender:'M'},
+    {room:'B611', num:'14', name:'박태현',     stuPhone:'01051320825', parPhone:'01063564466', gender:'M'},
+    {room:'B611', num:'27', name:'★ 정민규',   stuPhone:'01039671183', parPhone:'01087380018', gender:'M'},
+
+    // B612 (남학생, 3명)
+    {room:'B612', num:'3',  name:'구준형',     stuPhone:'01071208189', parPhone:'01020488189', gender:'M'},
+    {room:'B612', num:'6',  name:'★ 김영민',   stuPhone:'01077937421', parPhone:'01083891972', gender:'M'},
+    {room:'B612', num:'8',  name:'류경준',     stuPhone:'01048863078', parPhone:'01052803078', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-6 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-7반 ──
+{
+  const classKey = '2-7';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 302 (여학생, 2명)
+    {room:'302', num:'4',  name:'★ 김도경', stuPhone:'01092556345', parPhone:'01034266345', gender:'F'},
+    {room:'302', num:'17', name:'윤채빈',   stuPhone:'01044043107', parPhone:'01044141487', gender:'F'},
+
+    // 303 (여학생, 2명)
+    {room:'303', num:'3',  name:'김다연',   stuPhone:'01033456410', parPhone:'01095656410', gender:'F'},
+    {room:'303', num:'28', name:'★ 현애다', stuPhone:'01046649531', parPhone:'01064449531', gender:'F'},
+
+    // 305 (여학생, 2명)
+    {room:'305', num:'13', name:'★ 선정민', stuPhone:'01065758360', parPhone:'01065658360', gender:'F'},
+    {room:'305', num:'23', name:'조민채',   stuPhone:'01050648836', parPhone:'01065758836', gender:'F'},
+
+    // 306 (여학생, 2명)
+    {room:'306', num:'1',  name:'★ 강지윤', stuPhone:'01095512316', parPhone:'01065457001', gender:'F'},
+    {room:'306', num:'7',  name:'김민서',   stuPhone:'01046957399', parPhone:'01094723104', gender:'F'},
+
+    // 307 (여학생, 2명)
+    {room:'307', num:'25', name:'최가은',   stuPhone:'01025787590', parPhone:'01035692600', gender:'F'},
+    {room:'307', num:'9',  name:'★ 노가연', stuPhone:'01076331167', parPhone:'01076880129', gender:'F'},
+
+    // 308 (여학생, 2명)
+    {room:'308', num:'20', name:'★ 임지빈', stuPhone:'01050690943', parPhone:'01050599043', gender:'F'},
+    {room:'308', num:'22', name:'정현희',   stuPhone:'01025981396', parPhone:'01089981396', gender:'F'},
+
+    // 313 (여학생, 3명)
+    {room:'313', num:'19', name:'이휘윤',   stuPhone:'01065647150', parPhone:'01048019344', gender:'F'},
+    {room:'313', num:'24', name:'조연지',   stuPhone:'01095966236', parPhone:'01031236236', gender:'F'},
+    {room:'313', num:'8',  name:'★ 김민주', stuPhone:'01032791650', parPhone:'01071869375', gender:'F'},
+
+    // B613 (남학생, 4명)
+    {room:'B613', num:'27', name:'하민찬',   stuPhone:'01028620856', parPhone:'01093435335', gender:'M'},
+    {room:'B613', num:'18', name:'이준규',   stuPhone:'01034073906', parPhone:'01055193906', gender:'M'},
+    {room:'B613', num:'5',  name:'김도현',   stuPhone:'01097792364', parPhone:'01044346454', gender:'M'},
+    {room:'B613', num:'2',  name:'★ 권세빈', stuPhone:'01073608689', parPhone:'01098818689', gender:'M'},
+
+    // B615 (남학생, 4명)
+    {room:'B615', num:'29', name:'황정현',   stuPhone:'01057210651', parPhone:'01080731615', gender:'M'},
+    {room:'B615', num:'15', name:'오민석',   stuPhone:'01038079583', parPhone:'01041148508', gender:'M'},
+    {room:'B615', num:'14', name:'★ 안하랑', stuPhone:'01099200247', parPhone:'01034602900', gender:'M'},
+    {room:'B615', num:'11', name:'박민규',   stuPhone:'01041750804', parPhone:'01074631022', gender:'M'},
+
+    // B616 (남학생, 4명)
+    {room:'B616', num:'21', name:'장현욱',   stuPhone:'01084754872', parPhone:'01075918968', gender:'M'},
+    {room:'B616', num:'6',  name:'김명군',   stuPhone:'01024631880', parPhone:'01076341810', gender:'M'},
+    {room:'B616', num:'26', name:'★ 최지원', stuPhone:'01041063998', parPhone:'01045989993', gender:'M'},
+    {room:'B616', num:'12', name:'서형준',   stuPhone:'01083123448', parPhone:'01065605452', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-7 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-8반 ──
+{
+  const classKey = '2-8';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 315 (여학생, 3명)
+    {room:'315', num:'7',  name:'박시우',     stuPhone:'01050462917', parPhone:'01021912918', gender:'F'},
+    {room:'315', num:'10', name:'★ 박현주',   stuPhone:'01020937124', parPhone:'01099837124', gender:'F'},
+    {room:'315', num:'16', name:'오유진',     stuPhone:'01024597560', parPhone:'01028167560', gender:'F'},
+
+    // 316 (여학생, 3명)
+    {room:'316', num:'2',  name:'강은서',     stuPhone:'01083656260', parPhone:'01073099871', gender:'F'},
+    {room:'316', num:'26', name:'★ 정유진',   stuPhone:'01024010399', parPhone:'01085047888', gender:'F'},
+    {room:'316', num:'14', name:'양예원',     stuPhone:'01068541553', parPhone:'01092430100', gender:'F'},
+
+    // 317 (여학생, 3명)
+    {room:'317', num:'13', name:'양가윤',     stuPhone:'01023263805', parPhone:'01025543805', gender:'F'},
+    {room:'317', num:'19', name:'이승언',     stuPhone:'01043778849', parPhone:'01020883434', gender:'F'},
+    {room:'317', num:'21', name:'★ 이현서',   stuPhone:'01038479645', parPhone:'01038429645', gender:'F'},
+
+    // 318 (여학생, 3명)
+    {room:'318', num:'6',  name:'★ 박수빈',   stuPhone:'01031136591', parPhone:'01066686591', gender:'F'},
+    {room:'318', num:'12', name:'안다은',     stuPhone:'01041607336', parPhone:'01075270425', gender:'F'},
+    {room:'318', num:'17', name:'윤세현',     stuPhone:'01063682194', parPhone:'01064142194', gender:'F'},
+
+    // 319 (여학생, 3명)
+    {room:'319', num:'4',  name:'★ 김민지',   stuPhone:'01099439375', parPhone:'01040039972', gender:'F'},
+    {room:'319', num:'8',  name:'박연아',     stuPhone:'01023581727', parPhone:'01075951700', gender:'F'},
+    {room:'319', num:'25', name:'전혜림',     stuPhone:'01094041628', parPhone:'01099101628', gender:'F'},
+
+    // 322 (여학생, 3명)
+    {room:'322', num:'30', name:'최지원',     stuPhone:'01035675203', parPhone:'01046915203', gender:'F'},
+    {room:'322', num:'29', name:'진민주',     stuPhone:'01027406693', parPhone:'01093336693', gender:'F'},
+    {room:'322', num:'23', name:'★ 장예린',   stuPhone:'01033354642', parPhone:'01065644642', gender:'F'},
+
+    // B203 (남학생, 4명)
+    {room:'B203', num:'24', name:'★ 전유찬',   stuPhone:'01056980890', parPhone:'01033310890', gender:'M'},
+    {room:'B203', num:'5',  name:'노시후',     stuPhone:'01048023383', parPhone:'01091257390', gender:'M'},
+    {room:'B203', num:'28', name:'주우정',     stuPhone:'01090111098', parPhone:'01085341098', gender:'M'},
+    {room:'B203', num:'3',  name:'김민준',     stuPhone:'01063803151', parPhone:'01053783151', gender:'M'},
+
+    // B205 (남학생, 3명)
+    {room:'B205', num:'22', name:'★ 임시현',   stuPhone:'01040254710', parPhone:'01048544710', gender:'M'},
+    {room:'B205', num:'9',  name:'박준수',     stuPhone:'01055244785', parPhone:'01040055751', gender:'M'},
+    {room:'B205', num:'11', name:'서형석',     stuPhone:'01046630940', parPhone:'01047370940', gender:'M'},
+
+    // B212 (남학생, 4명)
+    {room:'B212', num:'20', name:'이준희',     stuPhone:'01039196953', parPhone:'01022316953', gender:'M'},
+    {room:'B212', num:'15', name:'★ 엄태욱',   stuPhone:'01076309515', parPhone:'01057467701', gender:'M'},
+    {room:'B212', num:'27', name:'정준우',     stuPhone:'01059393847', parPhone:'01025503847', gender:'M'},
+    {room:'B212', num:'18', name:'윤예성',     stuPhone:'01059300686', parPhone:'01067671264', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-8 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-9반 ──
+{
+  const classKey = '2-9';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 201 (여학생, 3명)
+    {room:'201', num:'23', name:'★ 오서윤', stuPhone:'01066221083', parPhone:'01088585913', gender:'F'},
+    {room:'201', num:'24', name:'이소미',   stuPhone:'01080250078', parPhone:'01030450087', gender:'F'},
+    {room:'201', num:'25', name:'이한별',   stuPhone:'01036174491', parPhone:'01037174491', gender:'F'},
+
+    // 202 (여학생, 3명)
+    {room:'202', num:'6',  name:'김서현',   stuPhone:'01084508708', parPhone:'01049278707', gender:'F'},
+    {room:'202', num:'10', name:'김하경',   stuPhone:'01075642615', parPhone:'01026702615', gender:'F'},
+    {room:'202', num:'21', name:'★ 신은서', stuPhone:'01037037194', parPhone:'01093297194', gender:'F'},
+
+    // 203 (여학생, 3명)
+    {room:'203', num:'16', name:'박보현',   stuPhone:'01057770223', parPhone:'01058733197', gender:'F'},
+    {room:'203', num:'18', name:'박예지',   stuPhone:'01048832668', parPhone:'01025392668', gender:'F'},
+    {room:'203', num:'29', name:'★ 황수빈', stuPhone:'01058500416', parPhone:'01023781184', gender:'F'},
+
+    // 320 (여학생, 4명)
+    {room:'320', num:'1',  name:'구현지',   stuPhone:'01097348812', parPhone:'01075648812', gender:'F'},
+    {room:'320', num:'5',  name:'김민',     stuPhone:'01035579468', parPhone:'01045809468', gender:'F'},
+    {room:'320', num:'13', name:'★ 문소희', stuPhone:'01088977288', parPhone:'01038387288', gender:'F'},
+    {room:'320', num:'28', name:'황다현',   stuPhone:'01020800159', parPhone:'01041130159', gender:'F'},
+
+    // 321 (여학생, 2명)
+    {room:'321', num:'4',  name:'★ 김리원', stuPhone:'01063127915', parPhone:'01025857194', gender:'F'},
+    {room:'321', num:'12', name:'노혜진',   stuPhone:'01099786468', parPhone:'01048522963', gender:'F'},
+
+    // 323 (여학생, 3명)
+    {room:'323', num:'7',  name:'김수민',   stuPhone:'01097921458', parPhone:'01095091458', gender:'F'},
+    {room:'323', num:'11', name:'★ 김하윤', stuPhone:'01077050465', parPhone:'01095440465', gender:'F'},
+    {room:'323', num:'15', name:'박민서',   stuPhone:'01022979157', parPhone:'01088109157', gender:'F'},
+
+    // B701 (남학생, 3명)
+    {room:'B701', num:'8',  name:'★ 김재서', stuPhone:'01096185486', parPhone:'01033805486', gender:'M'},
+    {room:'B701', num:'19', name:'박준후',   stuPhone:'01086249793', parPhone:'01055619793', gender:'M'},
+    {room:'B701', num:'22', name:'안상민',   stuPhone:'01063380299', parPhone:'01087060299', gender:'M'},
+
+    // B702 (남학생, 3명)
+    {room:'B702', num:'17', name:'★ 박성빈', stuPhone:'01064946139', parPhone:'01085126139', gender:'M'},
+    {room:'B702', num:'26', name:'정영수',   stuPhone:'01093802856', parPhone:'01028572856', gender:'M'},
+    {room:'B702', num:'27', name:'조민재',   stuPhone:'01095755664', parPhone:'01055685664', gender:'M'},
+
+    // B703 (남학생, 3명)
+    {room:'B703', num:'9',  name:'김종서',   stuPhone:'01084521334', parPhone:'01077221335', gender:'M'},
+    {room:'B703', num:'14', name:'박가람',   stuPhone:'01045856408', parPhone:'01062798532', gender:'M'},
+    {room:'B703', num:'20', name:'★ 박호서', stuPhone:'01046222214', parPhone:'01097532214', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-9 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-10반 ──
+{
+  const classKey = '2-10';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 207 (여학생, 3명)
+    {room:'207', num:'1',  name:'강예슬',   stuPhone:'01089962629', parPhone:'01099922629', gender:'F'},
+    {room:'207', num:'6',  name:'★ 김온유', stuPhone:'01058051215', parPhone:'01048521254', gender:'F'},
+    {room:'207', num:'26', name:'이정윤',   stuPhone:'01028745064', parPhone:'01045645064', gender:'F'},
+
+    // 208 (여학생, 3명)
+    {room:'208', num:'3',  name:'★ 구수영', stuPhone:'01052544780', parPhone:'01034464780', gender:'F'},
+    {room:'208', num:'10', name:'마재은',   stuPhone:'01040543570', parPhone:'01096147700', gender:'F'},
+    {room:'208', num:'23', name:'이도연',   stuPhone:'01090795719', parPhone:'01055605719', gender:'F'},
+
+    // 309 (여학생, 2명)
+    {room:'309', num:'22', name:'윤혜림',   stuPhone:'01047172836', parPhone:'01045275947', gender:'F'},
+    {room:'309', num:'29', name:'★ 정윤경', stuPhone:'01045582437', parPhone:'01085462437', gender:'F'},
+
+    // 310 (여학생, 2명)
+    {room:'310', num:'12', name:'★ 박시원', stuPhone:'01068802909', parPhone:'01065592909', gender:'F'},
+    {room:'310', num:'27', name:'이지우',   stuPhone:'01055910631', parPhone:'01048418686', gender:'F'},
+
+    // 311 (여학생, 2명)
+    {room:'311', num:'8',  name:'★ 김하진', stuPhone:'01029601782', parPhone:'01024211782', gender:'F'},
+    {room:'311', num:'19', name:'양정현',   stuPhone:'01084977388', parPhone:'01068597288', gender:'F'},
+
+    // 609 (여학생, 2명)
+    {room:'609', num:'2',  name:'공영서',   stuPhone:'01094203969', parPhone:'01039591522', gender:'F'},
+    {room:'609', num:'7',  name:'★ 김태림', stuPhone:'01028586169', parPhone:'01034280212', gender:'F'},
+
+    // 610 (여학생, 2명)
+    {room:'610', num:'15', name:'부서현',   stuPhone:'01021738485', parPhone:'01036298486', gender:'F'},
+    {room:'610', num:'17', name:'★ 서채영', stuPhone:'01088340590', parPhone:'01037495576', gender:'F'},
+
+    // 611 (여학생, 2명)
+    {room:'611', num:'24', name:'이수아',   stuPhone:'01030859535', parPhone:'01074749535', gender:'F'},
+    {room:'611', num:'30', name:'★ 최유빈', stuPhone:'01089419240', parPhone:'01098110204', gender:'F'},
+
+    // B706 (남학생, 2명)
+    {room:'B706', num:'14', name:'★ 변재욱', stuPhone:'01092061051', parPhone:'01085631051', gender:'M'},
+    {room:'B706', num:'25', name:'이은재',   stuPhone:'01049214272', parPhone:'01038874272', gender:'M'},
+
+    // B715 (남학생, 4명)
+    {room:'B715', num:'5',  name:'김예닮',   stuPhone:'01022602675', parPhone:'01085442271', gender:'M'},
+    {room:'B715', num:'18', name:'신율',     stuPhone:'01056091798', parPhone:'01038721798', gender:'M'},
+    {room:'B715', num:'20', name:'★ 여한을', stuPhone:'01052791821', parPhone:'01055781821', gender:'M'},
+    {room:'B715', num:'28', name:'장연우',   stuPhone:'01039511028', parPhone:'01065160021', gender:'M'},
+
+    // B716 (남학생, 4명)
+    {room:'B716', num:'13', name:'박윤후',   stuPhone:'01083103122', parPhone:'01076463122', gender:'M'},
+    {room:'B716', num:'16', name:'★ 서인우', stuPhone:'01084971123', parPhone:'01045831123', gender:'M'},
+    {room:'B716', num:'21', name:'윤상현',   stuPhone:'01056837285', parPhone:'01086677585', gender:'M'},
+    {room:'B716', num:'11', name:'민준서',   stuPhone:'01040396116', parPhone:'01035746119', gender:'M'},
+  ];
+
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-11반 ──
+{
+  const classKey = '2-11';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // B301 (여학생, 4명)
+    {room:'B301', num:'8',  name:'김예원',   stuPhone:'01073236602', parPhone:'01038616602', gender:'F'},
+    {room:'B301', num:'19', name:'손아연',   stuPhone:'01028805958', parPhone:'01092647437', gender:'F'},
+    {room:'B301', num:'27', name:'추성빈',   stuPhone:'01072886850', parPhone:'01072886850', gender:'F'},
+    {room:'B301', num:'29', name:'★ 허정윤', stuPhone:'01047863127', parPhone:'01047863127', gender:'F'},
+
+    // B302 (여학생, 4명)
+    {room:'B302', num:'5',  name:'★ 김다희', stuPhone:'01057372281', parPhone:'01028082281', gender:'F'},
+    {room:'B302', num:'11', name:'문지현',   stuPhone:'01034985655', parPhone:'01082245655', gender:'F'},
+    {room:'B302', num:'23', name:'정서인',   stuPhone:'01067464522', parPhone:'01090854645', gender:'F'},
+    {room:'B302', num:'25', name:'정유정',   stuPhone:'01035034906', parPhone:'01025502541', gender:'F'},
+
+    // B303 (여학생, 3명)
+    {room:'B303', num:'2',  name:'강채윤',   stuPhone:'01076784165', parPhone:'01038174165', gender:'F'},
+    {room:'B303', num:'24', name:'정소화',   stuPhone:'01046807923', parPhone:'01038013272', gender:'F'},
+    {room:'B303', num:'10', name:'★ 김혜림', stuPhone:'01050136627', parPhone:'01050466627', gender:'F'},
+
+    // B305 (여학생, 3명)
+    {room:'B305', num:'7',  name:'김여원',   stuPhone:'01024617040', parPhone:'01052097040', gender:'F'},
+    {room:'B305', num:'3',  name:'김가영',   stuPhone:'01047076439', parPhone:'01089386439', gender:'F'},
+    {room:'B305', num:'21', name:'★ 이현희', stuPhone:'01098752324', parPhone:'01098162324', gender:'F'},
+
+    // B306 (여학생, 3명)
+    {room:'B306', num:'16', name:'배채은',   stuPhone:'01077364925', parPhone:'01082748212', gender:'F'},
+    {room:'B306', num:'13', name:'★ 박연주', stuPhone:'01038948109', parPhone:'01067368110', gender:'F'},
+    {room:'B306', num:'9',  name:'김하은',   stuPhone:'01075728446', parPhone:'01071978446', gender:'F'},
+
+    // B707 (남학생, 3명)
+    {room:'B707', num:'15', name:'★ 박지석', stuPhone:'01066062465', parPhone:'01094276092', gender:'M'},
+    {room:'B707', num:'20', name:'이시헌',   stuPhone:'01057876943', parPhone:'01092776943', gender:'M'},
+    {room:'B707', num:'14', name:'박재원',   stuPhone:'01056648112', parPhone:'01044888112', gender:'M'},
+
+    // B708 (남학생, 3명)
+    {room:'B708', num:'6',  name:'김동건',   stuPhone:'01091344555', parPhone:'01065422868', gender:'M'},
+    {room:'B708', num:'30', name:'황동현',   stuPhone:'01064768975', parPhone:'01028228975', gender:'M'},
+    {room:'B708', num:'12', name:'★ 박보권', stuPhone:'01090279245', parPhone:'01085469245', gender:'M'},
+
+    // B713 (남학생, 3명)
+    {room:'B713', num:'1',  name:'강동기',   stuPhone:'01086259125', parPhone:'01038389125', gender:'M'},
+    {room:'B713', num:'17', name:'★ 백경빈', stuPhone:'01058239907', parPhone:'01042039907', gender:'M'},
+    {room:'B713', num:'28', name:'한정우',   stuPhone:'01030159539', parPhone:'01089739861', gender:'M'},
+  ];
+
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-12반 ──
+{
+  const classKey = '2-12';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 511 (여학생, 2명)
+    {room:'511', num:'5',  name:'★ 김서진', stuPhone:'01098080994', parPhone:'01044250994', gender:'F'},
+    {room:'511', num:'14', name:'송희용',   stuPhone:'01056804669', parPhone:'01035594669', gender:'F'},
+
+    // 512 (여학생, 2명)
+    {room:'512', num:'25', name:'★ 최은채', stuPhone:'01091375356', parPhone:'01025765356', gender:'F'},
+    {room:'512', num:'10', name:'박효정',   stuPhone:'01090263298', parPhone:'01037903298', gender:'F'},
+
+    // 513 (여학생, 3명)
+    {room:'513', num:'3',  name:'★ 김나경', stuPhone:'01035546726', parPhone:'01038576726', gender:'F'},
+    {room:'513', num:'8',  name:'나유진',   stuPhone:'01048089732', parPhone:'01046649732', gender:'F'},
+    {room:'513', num:'18', name:'정산인',   stuPhone:'01090174220', parPhone:'01057714220', gender:'F'},
+
+    // 515 (여학생, 3명)
+    {room:'515', num:'11', name:'배유림',   stuPhone:'01064442181', parPhone:'01045562191', gender:'F'},
+    {room:'515', num:'13', name:'★ 송은채', stuPhone:'01056804669', parPhone:'01035594669', gender:'F'},
+    {room:'515', num:'26', name:'한가은',   stuPhone:'01073985572', parPhone:'01091235572', gender:'F'},
+
+    // 516 (여학생, 3명)
+    {room:'516', num:'12', name:'★ 서승주', stuPhone:'01036857792', parPhone:'01055187792', gender:'F'},
+    {room:'516', num:'21', name:'조아현',   stuPhone:'01058372457', parPhone:'01090232457', gender:'F'},
+    {room:'516', num:'23', name:'조휘진',   stuPhone:'01057399668', parPhone:'01046699889', gender:'F'},
+
+    // 517 (여학생, 3명)
+    {room:'517', num:'7',  name:'김은지',   stuPhone:'01057011371', parPhone:'01080001371', gender:'F'},
+    {room:'517', num:'17', name:'정다현',   stuPhone:'01082905613', parPhone:'01082275613', gender:'F'},
+    {room:'517', num:'28', name:'★ 황연서', stuPhone:'01071698796', parPhone:'01088677456', gender:'F'},
+
+    // B705 (남학생, 3명)
+    {room:'B705', num:'6',  name:'김승운',   stuPhone:'01041779631', parPhone:'01094909631', gender:'M'},
+    {room:'B705', num:'16', name:'이태현',   stuPhone:'01066134864', parPhone:'01071124864', gender:'M'},
+    {room:'B705', num:'19', name:'★ 정수호', stuPhone:'01077910818', parPhone:'01093770818', gender:'M'},
+
+    // B709 (남학생, 3명)
+    {room:'B709', num:'1',  name:'★ 강재준', stuPhone:'01094138355', parPhone:'01045724566', gender:'M'},
+    {room:'B709', num:'2',  name:'강찬형',   stuPhone:'01032096929', parPhone:'01050542789', gender:'M'},
+    {room:'B709', num:'15', name:'이어진',   stuPhone:'01049974131', parPhone:'01028634131', gender:'M'},
+
+    // B710 (남학생, 2명)
+    {room:'B710', num:'24', name:'★ 최용주', stuPhone:'01075890257', parPhone:'01075870251', gender:'M'},
+    {room:'B710', num:'20', name:'정재윤',   stuPhone:'01084770669', parPhone:'01025570669', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-12 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+// ── 씨앗 데이터: 2-13반 ──
+{
+  const classKey = '2-13';
+  const panel = getOrCreateRoomPanel(classKey);
+
+  const rows = [
+    // 602 (여학생, 2명)
+    {room:'602', num:'16', name:'박예지',     stuPhone:'01050267024', parPhone:'01093105858', gender:'F'},
+    {room:'602', num:'17', name:'★ 박예진',   stuPhone:'01071474288', parPhone:'01088214288', gender:'F'},
+
+    // B308 (여학생, 4명)
+    {room:'B308', num:'1',  name:'김가은',     stuPhone:'01046776439', parPhone:'01089386439', gender:'F'},
+    {room:'B308', num:'6',  name:'김보민',     stuPhone:'01094956719', parPhone:'01028089903', gender:'F'},
+    {room:'B308', num:'7',  name:'★ 김성현',   stuPhone:'01023674171', parPhone:'01095164171', gender:'F'},
+    {room:'B308', num:'8',  name:'김예지',     stuPhone:'01034773908', parPhone:'01086083909', gender:'F'},
+
+    // B309 (여학생, 4명)
+    {room:'B309', num:'5',  name:'김라진',     stuPhone:'01050136355', parPhone:'01084016355', gender:'F'},
+    {room:'B309', num:'11', name:'박규리',     stuPhone:'01099645637', parPhone:'01023554537', gender:'F'},
+    {room:'B309', num:'19', name:'★ 배서영',   stuPhone:'01088604647', parPhone:'01055189147', gender:'F'},
+    {room:'B309', num:'20', name:'백시현',     stuPhone:'01090954184', parPhone:'01085044184', gender:'F'},
+
+    // B310 (여학생, 4명)
+    {room:'B310', num:'14', name:'박서윤',     stuPhone:'01046228031', parPhone:'01062854144', gender:'F'},
+    {room:'B310', num:'15', name:'박서현',     stuPhone:'01048824295', parPhone:'01085184295', gender:'F'},
+    {room:'B310', num:'18', name:'★ 박주영',   stuPhone:'01038071433', parPhone:'01073952106', gender:'F'},
+    {room:'B310', num:'23', name:'이수지',     stuPhone:'01022713189', parPhone:'01093073189', gender:'F'},
+
+    // B312 (여학생, 3명)
+    {room:'B312', num:'22', name:'이가은',     stuPhone:'01035006596', parPhone:'01052886596', gender:'F'},
+    {room:'B312', num:'26', name:'장소윤',     stuPhone:'01023786619', parPhone:'01036555454', gender:'F'},
+    {room:'B312', num:'28', name:'★ 하다현',   stuPhone:'01031419746', parPhone:'01038899746', gender:'F'},
+
+    // B201 (남학생, 3명)
+    {room:'B201', num:'2',  name:'김기윤',     stuPhone:'01074094467', parPhone:'01025574467', gender:'M'},
+    {room:'B201', num:'27', name:'최유건',     stuPhone:'01088581151', parPhone:'01041776888', gender:'M'},
+    {room:'B201', num:'29', name:'★ 한태웅',   stuPhone:'01095192422', parPhone:'01077912422', gender:'M'},
+
+    // B208 (남학생, 3명)
+    {room:'B208', num:'9',  name:'★ 김윤후',   stuPhone:'01025502164', parPhone:'01082502164', gender:'M'},
+    {room:'B208', num:'24', name:'임세현',     stuPhone:'01093904988', parPhone:'01020934989', gender:'M'},
+    {room:'B208', num:'25', name:'임재현',     stuPhone:'01041373959', parPhone:'01042363959', gender:'M'},
+
+    // B210 (남학생, 3명)
+    {room:'B210', num:'3',  name:'★ 김동하',   stuPhone:'01088891785', parPhone:'01092481785', gender:'M'},
+    {room:'B210', num:'4',  name:'김동혁',     stuPhone:'01064720759', parPhone:'01097400759', gender:'M'},
+    {room:'B210', num:'13', name:'박민식',     stuPhone:'01033228568', parPhone:'01040778568', gender:'M'},
+  ];
+
+  // 개인별로 그린 뒤 캐시 저장 → 방별 묶음으로 표시
+  renderIndiv(panel, rows);
+  panel._rawRowsCache = rows.slice();
+  switchRoomView(`class-${classKey}`, 'room');
+  // 필요 시 바로 2-13 탭 열기:
+  // openSub(roomsScopeId, `class-${classKey}`);
+}
+
+  });
+</script>
+</head>
+<body>
+  <div class="container">
+    <!-- MAIN TABS -->
+    <div class="tabs">
+      <button class="tab active" data-tab="schedule" onclick="openTab('schedule')">일정</button>
+      <button class="tab" data-tab="rooms" onclick="openTab('rooms')">방배정</button>
+      <button class="tab" data-tab="bus" onclick="openTab('bus')">버스</button>
+      <button class="tab" data-tab="contact" onclick="openTab('contact')">비상연락망</button>
+    </div>
+
+    <!-- 일정 -->
+    <section id="schedule" class="panel active">
+      <div class="mb-4 flex flex-wrap gap-2 border-b pb-2">
+        <button onclick="showDayTab('day-1')" id="day-1-tab" class="px-4 py-2 text-sm font-medium text-blue-600 border-b-2 border-blue-600">1일차</button>
+        <button onclick="showDayTab('day-2')" id="day-2-tab" class="px-4 py-2 text-sm font-medium text-gray-500 hover:text-green-600">2일차</button>
+        <button onclick="showDayTab('day-3')" id="day-3-tab" class="px-4 py-2 text-sm font-medium text-gray-500 hover:text-purple-600">3일차</button>
+        <button onclick="showDayTab('day-4')" id="day-4-tab" class="px-4 py-2 text-sm font-medium text-gray-500 hover:text-orange-600">4일차</button>
+      </div>
+
+      <!-- 1일차 -->
+      <div id="day-1-content" class="day-tab-content">
+        <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="text-xl font-bold text-blue-800">1일차 (10월 20일 일요일)</h4>
+            <button onclick="addScheduleItem('day-1')" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">+ 일정 추가</button>
+          </div>
+          <div class="bg-white rounded-lg p-4">
+            <div id="day-1-schedule" class="space-y-3">
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="10:30" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="학교 출발" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="11:00" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="김해공항 도착" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="12:15" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="김해공항 비행기 출발" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="13:20" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="제주공항 비행기 도착" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="14:30" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="중식 - 이레한정식" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="15:40" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="이호테우해변" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="17:00" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="헬로키티 아일랜드" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="19:00" class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="숙소 도착 후 석식" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-blue-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2일차 -->
+      <div id="day-2-content" class="day-tab-content hidden">
+        <div class="bg-gradient-to-r from-green-50 to-green-100 rounded-lg p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="text-xl font-bold text-green-800">2일차 (10월 21일 월요일)</h4>
+            <button onclick="addScheduleItem('day-2')" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">+ 일정 추가</button>
+          </div>
+          <div class="bg-white rounded-lg p-4">
+            <div id="day-2-schedule" class="space-y-3">
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="08:00" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="숙소 출발" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="09:30" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="성산일출봉" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="11:20" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="아쿠아플라넷 (오션아레나 공연 12:50)" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="13:30" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="중식 - 아쿠아테라스" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="15:10" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="에코랜드" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+              <div class="flex items-start space-x-4 schedule-item">
+                <input type="time" value="18:40" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                <input type="text" value="숙소 도착 후 석식" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3일차 (테마) -->
+      <div id="day-3-content" class="day-tab-content hidden">
+        <div class="bg-gradient-to-r from-purple-50 to-purple-100 rounded-lg p-6">
+          <h4 class="text-xl font-bold text-purple-800 mb-4">3일차 (10월 22일 화요일) - 테마별 활동</h4>
+          <div class="flex flex-wrap border-b mb-6">
+            <button onclick="showThemeTab('healing')" id="healing-tab" class="theme-tab-button px-4 py-2 text-sm font-medium text-green-600 border-b-2 border-green-600">🌿 힐링 테마</button>
+            <button onclick="showThemeTab('activity-a')" id="activity-a-tab" class="theme-tab-button px-4 py-2 text-sm font-medium text-gray-500 hover:text-blue-600">🏃 액티비티 A</button>
+            <button onclick="showThemeTab('activity-b')" id="activity-b-tab" class="theme-tab-button px-4 py-2 text-sm font-medium text-gray-500 hover:text-purple-600">🎯 액티비티 B</button>
+          </div>
+          <div id="healing-content" class="theme-tab-content">
+            <div class="bg-gradient-to-r from-green-50 to-green-100 rounded-lg p-4">
+              <div class="flex items-center justify-between mb-4">
+                <h5 class="text-lg font-bold text-green-800">🌿 힐링 테마 일정</h5>
+                <button onclick="addScheduleItem('healing')" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">+ 일정 추가</button>
+              </div>
+              <div class="bg-white rounded-lg p-4">
+                <div id="healing-schedule" class="space-y-3">
+                  <div class="flex items-start space-x-4 schedule-item">
+                    <input type="time" value="08:30" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                    <input type="text" value="숙소 출발" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                    <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+                  </div>
+                  <div class="flex items-start space-x-4 schedule-item">
+                    <input type="time" value="09:00" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0">
+                    <input type="text" value="카멜리아힐" class="flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:border-green-600 focus:outline-none p-1">
+                    <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="activity-a-content" class="theme-tab-content hidden">
+            <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg p-4">
+              <div class="flex items-center justify-between mb-4">
+                <h5 class="text-lg font-bold text-blue-800">🏃 액티비티 A 일정</h5>
+                <button onclick="addScheduleItem('activity-a')" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">+ 일정 추가</button>
+              </div>
+              <div class="bg-white rounded-lg p-4"><div id="activity-a-schedule" class="space-y-3"></div></div>
+            </div>
+          </div>
+          <div id="activity-b-content" class="theme-tab-content hidden">
+            <div class="bg-gradient-to-r from-purple-50 to-purple-100 rounded-lg p-4">
+              <div class="flex items-center justify-between mb-4">
+                <h5 class="text-lg font-bold text-purple-800">🎯 액티비티 B 일정</h5>
+                <button onclick="addScheduleItem('activity-b')" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors">+ 일정 추가</button>
+              </div>
+              <div class="bg-white rounded-lg p-4"><div id="activity-b-schedule" class="space-y-3"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4일차 -->
+      <div id="day-4-content" class="day-tab-content hidden">
+        <div class="bg-gradient-to-r from-orange-50 to-orange-100 rounded-lg p-6">
+          <h4 class="text-xl font-bold text-orange-800 mb-4">4일차 (10월 23일 수요일) - 진별 일정</h4>
+          <div class="flex flex-wrap border-b mb-6">
+            <button onclick="showGroupTab('group-1')" id="group-1-tab" class="group-tab-button px-4 py-2 text-sm font-medium text-orange-600 border-b-2 border-orange-600">✈ 1진</button>
+            <button onclick="showGroupTab('group-2')" id="group-2-tab" class="group-tab-button px-4 py-2 text-sm font-medium text-gray-500 hover:text-orange-600">🌅 2진</button>
+          </div>
+          <div id="group-1-content" class="group-tab-content">
+            <div class="bg-gradient-to-r from-orange-50 to-red-100 rounded-lg p-4">
+              <div class="flex items-center justify-between mb-4">
+                <h5 class="text-lg font-bold text-orange-800">✈ 1진 일정</h5>
+                <button onclick="addScheduleItem('group-1')" class="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors">+ 일정 추가</button>
+              </div>
+              <div class="bg-white rounded-lg p-4"><div id="group-1-schedule" class="space-y-3"></div></div>
+            </div>
+          </div>
+          <div id="group-2-content" class="group-tab-content hidden">
+            <div class="bg-gradient-to-r from-yellow-50 to-orange-100 rounded-lg p-4">
+              <div class="flex items-center justify-between mb-4">
+                <h5 class="text-lg font-bold text-orange-800">🌅 2진 일정</h5>
+                <button onclick="addScheduleItem('group-2')" class="bg-yellow-600 text-white px-4 py-2 rounded-lg hover:bg-yellow-700 transition-colors">+ 일정 추가</button>
+              </div>
+              <div class="bg-white rounded-lg p-4"><div id="group-2-schedule" class="space-y-3"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 방배정 -->
+    <section id="rooms" class="panel">
+  <div id="rooms-scope" class="subtabs-wrap">
+    <div class="subtabs"></div>
+    <div id="rooms-panels"></div>
+  </div>
+</section>
+
+   <!-- 🟦 [BUS-PANEL v2] 교체: 기존 <section id="bus" ...> ~ </section> 통째로 교체 -->
+<section id="bus" class="panel">
+  <div class="sticky-top border-b pb-2 mb-3 bg-white">
+    <h2 class="text-lg font-bold">버스 배정</h2>
+
+    <!-- 상단 4개 탭 -->
+    <div id="bus-modes" class="mt-2 flex gap-2 overflow-x-auto scroll-snap-x"></div>
+
+    <!-- 3일차 테마(힐링/액A/액B) 서브탭: 상단 탭 눌러야 보임 -->
+    <div id="bus-submodes" class="mt-2 flex gap-2 overflow-x-auto scroll-snap-x hidden"></div>
+
+    <!-- 호차(버스) 탭: 상단(그리고 테마면 서브) 탭을 눌러야 보임 -->
+    <div id="bus-classbar" class="mt-2 flex gap-2 overflow-x-auto scroll-snap-x hidden"></div>
+  </div>
+
+  <!-- 목록 영역 -->
+  <div id="bus-list" class="divide-y">
+    <div class="p-3 text-sm text-gray-500">상단 탭을 먼저 선택하세요.</div>
+  </div>
+</section>
+
+
+
+
+
+
+    <!-- 비상연락망 -->
+    <section id="contact" class="panel">
+   <!-- 🔴 여기가 씨앗이 자랄 자리 -->
+  <div id="contact-seeds"></div>
+</section>
+
+   
+  </div>
+<script>
+// ======================= 비상연락망 씨앗(Seed) 시작 =======================
+
+// ① 반별 데이터(씨앗)
+window.contactSeeds = [
+  {
+    id: '2-1',
+    title: '2-1반',
+    data: [
+      {name:'강민찬', student:'010-2609-9016', parent:'010-3578-9016'},
+      {name:'김가은', student:'010-5877-7955', parent:'010-2518-7955'},
+      {name:'김민지', student:'010-7372-5896', parent:'010-2559-5896'},
+      {name:'김지민', student:'010-7384-4737', parent:'010-8851-4737'},
+      {name:'김현준', student:'010-4937-7804', parent:'010-4927-7804'},
+      {name:'노채원', student:'010-5702-5345', parent:'010-5542-5345'},
+      {name:'문민우', student:'010-4670-1915', parent:'010-3569-1915'},
+      {name:'박강재', student:'010-2819-0162', parent:'010-6565-1189'},
+      {name:'박지원', student:'010-2748-7095', parent:'010-4844-7789'},
+      {name:'백경민', student:'010-4993-2852', parent:'010-2760-2852'},
+      {name:'선희주', student:'010-6308-6723', parent:'010-6301-6723'},
+      {name:'손교창', student:'010-7631-0364', parent:'010-5377-0364'},
+      {name:'송시연', student:'010-9084-2920', parent:'010-9460-2920'},
+      {name:'안석범', student:'010-9298-2466', parent:'010-4721-4484'},
+      {name:'여민준', student:'010-5823-0255', parent:'010-3358-0255'},
+      {name:'윤시우', student:'010-9658-5660', parent:'010-3043-5660'},
+      {name:'윤준호', student:'010-3817-8215', parent:'010-3579-8215'},
+      {name:'윤휘식', student:'010-9757-8742', parent:'010-4688-8742'},
+      {name:'이주영', student:'010-2774-0969', parent:'010-8919-0969'},
+      {name:'이지한', student:'010-2927-3092', parent:'010-5134-8791'},
+      {name:'이지훈', student:'010-6861-7802', parent:'010-3914-7802'},
+      {name:'임승희', student:'010-3797-9855', parent:'010-3434-9855'},
+      {name:'정유리', student:'010-8963-0297', parent:'010-3189-4774'},
+      {name:'조세연', student:'010-4826-5852', parent:'010-8339-1344'},
+      {name:'조재환', student:'010-4068-1765', parent:'010-2006-4666'},
+      {name:'최유니', student:'010-5729-5968', parent:'010-2347-8086'},
+      {name:'탁연우', student:'010-5654-9541', parent:'010-2345-9541'},
+    ]
+  },
+  { id:'2-2', title:'2-2반', 
+data:[{name:"강여준", student:"010-4963-6255", guardian:"010-9088-6255"},
+      {name:"강은찬", student:"010-4731-7729", guardian:"010-7567-7729"},
+      {name:"김건우", student:"010-8685-7047", guardian:"010-4841-1033"},
+      {name:"김도균", student:"010-4146-3128", guardian:"010-3055-3128"},
+      {name:"김보영", student:"010-7618-5845", guardian:"010-6594-5845"},
+      {name:"김석준", student:"010-8387-9917", guardian:"010-6563-5610"},
+      {name:"김원영", student:"010-9233-1918", guardian:"010-8503-1915"},
+      {name:"김지민", student:"010-7485-0017", guardian:"010-2579-0305"},
+      {name:"김찬영", student:"010-2086-6949", guardian:"010-7272-9180"},
+      {name:"남휘준", student:"010-4879-5436", guardian:"010-4775-5436"},
+      {name:"박상언", student:"010-3109-3021", guardian:"010-3564-3021"},
+      {name:"박신후", student:"010-3976-9480", guardian:"010-3901-9480"},
+      {name:"박재은", student:"010-3589-7443", guardian:"010-8627-7444"},
+      {name:"박한미루", student:"010-2821-2967", guardian:"010-4856-0008"},
+      {name:"부명진", student:"010-5366-4527", guardian:"010-5506-4425"},
+      {name:"손유리", student:"010-5531-3325", guardian:"010-5879-3324"},
+      {name:"안지홍", student:"010-8385-3348", guardian:"010-2801-3347"},
+      {name:"유건우", student:"010-2172-8072", guardian:"010-9194-8071"},
+      {name:"유수린", student:"010-7731-9774", guardian:"010-7720-9774"},
+      {name:"윤준희", student:"010-9943-9433", guardian:"010-2813-9433"},
+      {name:"이민호", student:"010-4572-4270", guardian:"010-2841-4990"},
+      {name:"이상오", student:"010-9661-6856", guardian:"010-4874-7249"},
+      {name:"이정인", student:"010-4576-8336", guardian:"010-7103-8336"},
+      {name:"이주은", student:"010-7450-6741", guardian:"010-8006-6741"},
+      {name:"조예슬", student:"010-8109-4151", guardian:"010-9302-4151"},
+      {name:"추영욱", student:"010-4982-1804", guardian:"010-4558-3494"}] },
+  { id:'2-3', title:'2-3반', data:[{name:"고지원", student:"010-9936-8514", guardian:"010-2590-9085"},
+      {name:"김건우", student:"010-8217-5845", guardian:"010-6594-5845"},
+      {name:"김나균", student:"010-8688-9656", guardian:"010-7631-8080"},
+      {name:"김대현", student:"010-3068-1476", guardian:"010-7396-1476"},
+      {name:"김동윤", student:"010-4909-3273", guardian:"010-2212-8348"},
+      {name:"김민재", student:"010-8851-2543", guardian:"010-3955-2543"},
+      {name:"김민준", student:"010-4992-6654", guardian:"010-9472-3104"},
+      {name:"김민지", student:"010-5042-3693", guardian:"010-4645-7922"},
+      {name:"김수빈", student:"010-6271-6768", guardian:"010-9176-6768"},
+      {name:"김윤지", student:"010-5966-6921", guardian:"010-2699-1228"},
+      {name:"김지안", student:"010-8443-7292", guardian:"010-4049-4618"},
+      {name:"서유은", student:"010-6464-2944", guardian:"010-3043-2944"},
+      {name:"신주연", student:"010-8342-5077", guardian:"010-7190-5077"},
+      {name:"이예준", student:"010-5606-8203", guardian:"010-9108-8203"},
+      {name:"이재찬", student:"010-2924-9251", guardian:"010-9504-9251"},
+      {name:"장우혁", student:"010-8340-3879", guardian:"010-3557-3879"},
+      {name:"장현석", student:"010-9549-1325", guardian:"010-3000-3550"},
+      {name:"조서은", student:"010-7740-2091", guardian:"010-8540-2091"},
+      {name:"조하경", student:"010-5191-2375", guardian:"010-6864-2375"},
+      {name:"조하윤", student:"010-5094-0740", guardian:"010-8738-0740"},
+      {name:"진동현", student:"010-4851-0154", guardian:"010-9192-1192"},
+      {name:"최세원", student:"010-4828-9993", guardian:"010-9427-3278"},
+      {name:"최평진", student:"010-7471-9664", guardian:"010-3640-9664"},
+      {name:"허정우", student:"010-8638-0813", guardian:"010-8570-0813"}] },
+  { id:'2-4', title:'2-4반', data:[{name:"김대연", student:"010-4719-0838", guardian:"010-9343-7782"},
+      {name:"김민준", student:"010-3145-7399", guardian:"010-4112-7399"},
+      {name:"김민진", student:"010-5891-3166", guardian:"010-7746-0077"},
+      {name:"김하민", student:"010-8221-9807", guardian:"010-5597-9807"},
+      {name:"민정현", student:"010-7552-4748", guardian:"010-2559-4748"},
+      {name:"배주호", student:"010-8344-5752", guardian:"010-8899-5752"},
+      {name:"서유영", student:"010-4036-0604", guardian:"010-8789-8207"},
+      {name:"선광민", student:"010-5632-3685", guardian:"010-3336-5417"},
+      {name:"송시혁", student:"010-3622-4870", guardian:"010-4822-4870"},
+      {name:"이도경", student:"010-5958-7764", guardian:"010-4930-1164"},
+      {name:"이서영", student:"010-4130-2293", guardian:"010-4123-2293"},
+      {name:"이정연", student:"010-5695-1807", guardian:"010-7200-1807"},
+      {name:"이현서", student:"010-3322-3447", guardian:"010-4590-3447"},
+      {name:"이현준", student:"010-8681-4764", guardian:"010-3839-4764"},
+      {name:"장예진", student:"010-8077-9297", guardian:"010-4558-9297"},
+      {name:"전은", student:"010-8213-7328", guardian:"010-9488-7328"},
+      {name:"정세윤", student:"010-2743-9977", guardian:"010-6762-9987"},
+      {name:"정재훈", student:"010-9513-0582", guardian:"010-6283-5213"},
+      {name:"주수현", student:"010-7321-4794", guardian:"010-9095-3136"},
+      {name:"최서영", student:"010-4864-6433", guardian:"010-6236-6433"},
+      {name:"최은호", student:"010-8379-2604", guardian:"010-8515-2604"},
+      {name:"허승리", student:"010-6499-2592", guardian:"010-8530-2592"},
+      {name:"홍승범", student:"010-8636-7681", guardian:"010-9502-4492"}] },
+  { id:'2-5', title:'2-5반', data:[{name:"강민우", student:"010-6240-1467", guardian:"010-8731-1467"},
+      {name:"강주현", student:"010-9033-9551", guardian:"010-8338-9551"},
+      {name:"구서형", student:"010-3884-8189", guardian:"010-2048-8189"},
+      {name:"권보경", student:"010-8705-9592", guardian:"010-8725-9592"},
+      {name:"권호승", student:"010-3585-9460", guardian:"010-9411-9460"},
+      {name:"김강민", student:"010-7246-0813", guardian:"010-5397-0228"},
+      {name:"김건우", student:"010-5850-7207", guardian:"010-2272-4444"},
+      {name:"김동헌", student:"010-9071-9050", guardian:"010-2911-9050"},
+      {name:"박소현", student:"010-9280-2047", guardian:"1045501873"},
+      {name:"박재이", student:"010-3967-7964", guardian:"010-5410-7964"},
+      {name:"박지민", student:"010-5587-0494", guardian:"010-3353-3427"},
+      {name:"백지혜", student:"010-3947-4355", guardian:"010-4848-4355"},
+      {name:"서지호", student:"010-5775-0455", guardian:"010-4873-0455"},
+      {name:"송인성", student:"010-2932-1186", guardian:"010-4655-1186"},
+      {name:"송해나", student:"010-5604-9076", guardian:"010-5634-9076"},
+      {name:"신지웅", student:"010-5223-6143", guardian:"010-7113-6143"},
+      {name:"양다연", student:"010-8798-0517", guardian:"010-5107-1517"},
+      {name:"염아린", student:"010-8480-9275", guardian:"010-3198-9275"},
+      {name:"이가연", student:"010-5581-7325", guardian:"010-7508-0312"},
+      {name:"이도경", student:"010-6312-9559", guardian:"010-5438-9559"},
+      {name:"이동영", student:"010-2246-3541", guardian:"010-4941-4589"},
+      {name:"이소윤", student:"010-8820-3472", guardian:"010-9333-3472"},
+      {name:"이유안", student:"010-4845-0571", guardian:"010-2811-0571"},
+      {name:"전한비", student:"010-2262-7019", guardian:"010-8229-7019"},
+      {name:"정준서", student:"010-6293-8392", guardian:"010-2330-8392"},
+      {name:"한진우", student:"010-6783-7736", guardian:"010-2596-7736"},
+      {name:"허서연", student:"010-2853-1765", guardian:"010-4619-1760"},
+      {name:"고은서", student:"010-2303-2289", guardian:"010-6650-2289"}] },
+  { id:'2-6', title:'2-6반', data:[{name:"강지효", student:"010-3793-8907", guardian:"010-3367-8907"},
+      {name:"고준혁", student:"010-4968-3079", guardian:"010-3587-8318"},
+      {name:"구준형", student:"010-7120-8189", guardian:"010-2048-8189"},
+      {name:"김연우", student:"010-9654-4767", guardian:"010-3801-2190"},
+      {name:"김영민", student:"010-7793-7421", guardian:"010-8389-1972"},
+      {name:"김화민", student:"010-7196-0209", guardian:"010-9756-0209"},
+      {name:"류경준", student:"010-4886-3078", guardian:"010-5280-3078"},
+      {name:"류아형", student:"010-3141-4425", guardian:"010-9206-4425"},
+      {name:"박건오", student:"010-5271-9870", guardian:"010-4927-9871"},
+      {name:"박수빈", student:"010-5906-4042", guardian:"010-3879-5274"},
+      {name:"박예빈", student:"010-8671-7024", guardian:"010-9310-5858"},
+      {name:"박예진", student:"010-4732-0566", guardian:"010-5405-0566"},
+      {name:"박태현", student:"010-5132-0825", guardian:"010-6356-4466"},
+      {name:"배서윤", student:"010-8120-1310", guardian:"010-9533-2582"},
+      {name:"변주상", student:"010-9138-3390", guardian:"010-4574-3390"},
+      {name:"송현욱", student:"010-5511-9693", guardian:"010-8973-9693"},
+      {name:"양진형", student:"010-3866-2774", guardian:"010-3460-2774"},
+      {name:"이준서", student:"010-8936-0708", guardian:"010-3001-3102"},
+      {name:"이지민", student:"010-8933-0879", guardian:"010-4707-6177"},
+      {name:"이지서", student:"010-8746-4517", guardian:"010-8531-4517"},
+      {name:"이혜원", student:"010-2398-7905", guardian:"010-8476-7905"},
+      {name:"전혜윤", student:"010-2429-5636", guardian:"010-2848-5636"},
+      {name:"정민규", student:"010-3967-1183", guardian:"010-8738-0018"},
+      {name:"최성민", student:"010-6479-7819", guardian:"010-4117-7819"},
+      {name:"최희주", student:"010-6743-8545", guardian:"010-2843-8545"}] },
+  { id:'2-7', title:'2-7반', data:[{name:"강지윤", student:"010-9551-2316", guardian:"010-6545-7001"},
+      {name:"권세빈", student:"010-7360-8689", guardian:"010-9881-8689"},
+      {name:"김다연", student:"010-3345-6410", guardian:"010-9565-6410"},
+      {name:"김도경", student:"010-9255-6345", guardian:"010-3426-6345"},
+      {name:"김도현", student:"010-9779-2364", guardian:"010-4434-6454"},
+      {name:"김명군", student:"010-2463-1880", guardian:"010-7634-1810"},
+      {name:"김민서", student:"010-4695-7399", guardian:"010-9472-3104"},
+      {name:"김민주", student:"010-3279-1650", guardian:"010-7186-9375"},
+      {name:"노가연", student:"010-7633-1167", guardian:"010-7688-0129"},
+      {name:"박민규", student:"010-4175-0804", guardian:"010-7463-1022"},
+      {name:"서형준", student:"010-8312-3448", guardian:"010-6560-5452"},
+      {name:"선정민", student:"010-6575-8360", guardian:"010-6565-8360"},
+      {name:"안하랑", student:"010-9920-0247", guardian:"010-3460-2900"},
+      {name:"오민석", student:"010-3807-9583", guardian:"010-4114-8508"},
+      {name:"윤채빈", student:"010-4404-3107", guardian:"010-4414-1487"},
+      {name:"이준규", student:"010-3407-3906", guardian:"010-5519-3906"},
+      {name:"이휘윤", student:"010-6564-7150", guardian:"010-4801-9344"},
+      {name:"임지빈", student:"010-5069-0943", guardian:"010-5059-9043"},
+      {name:"장현욱", student:"010-8475-4872", guardian:"010-7591-8968"},
+      {name:"정현희", student:"010-2598-1396", guardian:"010-8998-1396"},
+      {name:"조민채", student:"010-5064-8836", guardian:"010-6575-8836"},
+      {name:"조연지", student:"010-9596-6236", guardian:"010-3123-6236"},
+      {name:"최가은", student:"010-2578-7590", guardian:"010-3569-2600"},
+      {name:"최지원", student:"010-4106-3998", guardian:"010-4598-9993"},
+      {name:"하민찬", student:"010-2862-0856", guardian:"010-9343-5335"},
+      {name:"현애다", student:"010-4664-9531", guardian:"010-6444-9531"},
+      {name:"황정현", student:"010-5721-0651", guardian:"010-8073-1615"}] },
+  { id:'2-8', title:'2-8반', data:[{name:"강은서", student:"010-8365-6260", guardian:"010-7309-9871"},
+      {name:"김민준", student:"010-6380-3151", guardian:"010-5378-3151"},
+      {name:"김민지", student:"010-9943-9375", guardian:"010-4003-9972"},
+      {name:"노시후", student:"010-4802-3383", guardian:"010-9125-7390"},
+      {name:"박수빈", student:"010-3113-6591", guardian:"010-6668-6591"},
+      {name:"박시우", student:"010-5046-2917", guardian:"010-2191-2918"},
+      {name:"박연아", student:"010-2358-1727", guardian:"010-7595-1700"},
+      {name:"박준수", student:"010-5524-4785", guardian:"010-4005-5751"},
+      {name:"박현주", student:"010-2093-7124", guardian:"010-9983-7124"},
+      {name:"서형석", student:"010-4663-0940", guardian:"010-4737-0940"},
+      {name:"안다은", student:"010-4160-7336", guardian:"010-7527-0425"},
+      {name:"양가윤", student:"010-2326-3805", guardian:"010-2554-3805"},
+      {name:"양예원", student:"010-6854-1553", guardian:"010-9243-0100"},
+      {name:"엄태욱", student:"010-7630-9515", guardian:"010-5746-7701"},
+      {name:"오유진", student:"010-2459-7560", guardian:"010-2816-7560"},
+      {name:"윤세현", student:"010-6368-2194", guardian:"010-6414-2194"},
+      {name:"윤예성", student:"010-5930-0686", guardian:"010-6767-1264"},
+      {name:"이승언", student:"010-4377-8849", guardian:"010-2088-3434"},
+      {name:"이준희", student:"010-3919-6953", guardian:"010-2231-6953"},
+      {name:"이현서", student:"010-3847-9645", guardian:"010-3842-9645"},
+      {name:"임시현", student:"010-4025-4710", guardian:"010-4854-4710"},
+      {name:"장예린", student:"010-3335-4642", guardian:"010-6564-4642"},
+      {name:"전유찬", student:"010-5698-0890", guardian:"010-3331-0890"},
+      {name:"전혜림", student:"010-9404-1628", guardian:"010-9910-1628"},
+      {name:"정유진", student:"010-2401-0399", guardian:"010-8504-7888"},
+      {name:"정준우", student:"010-5939-3847", guardian:"010-2550-3847"},
+      {name:"주우정", student:"010-9011-1098", guardian:"010-8534-1098"},
+      {name:"진민주", student:"010-2740-6693", guardian:"010-9333-6693"},
+      {name:"최지원", student:"010-3567-5203", guardian:"010-4691-5203"}] },
+  { id:'2-9', title:'2-9반', data:[{name:"구현지", student:"010-9734-8812", guardian:"010-7564-8812"},
+      {name:"김리원", student:"010-6312-7915", guardian:"010-2585-7194"},
+      {name:"김민", student:"010-3557-9468", guardian:"010-4580-9468"},
+      {name:"김서현", student:"010-8450-8708", guardian:"010-4927-8707"},
+      {name:"김수민", student:"010-9792-1458", guardian:"010-9509-1458"},
+      {name:"김재서", student:"010-9618-5486", guardian:"010-3380-5486"},
+      {name:"김종서", student:"010-8452-1334", guardian:"010-7722-1335"},
+      {name:"김하경", student:"010-7564-2615", guardian:"010-2670-2615"},
+      {name:"김하윤", student:"010-7705-0465", guardian:"010-9544-0465"},
+      {name:"노혜진", student:"010-9978-6468", guardian:"010-4852-2963"},
+      {name:"문소희", student:"010-8897-7288", guardian:"010-3838-7288"},
+      {name:"박가람", student:"010-4585-6408", guardian:"010-6279-8532"},
+      {name:"박민서", student:"010-2297-9157", guardian:"010-8810-9157"},
+      {name:"박보현", student:"010-5777-0223", guardian:"010-5873-3197"},
+      {name:"박성빈", student:"010-6494-6139", guardian:"010-8512-6139"},
+      {name:"박예지", student:"010-4883-2668", guardian:"010-2539-2668"},
+      {name:"박준후", student:"010-8624-9793", guardian:"010-5561-9793"},
+      {name:"박호서", student:"010-4622-2214", guardian:"010-9753-2214"},
+      {name:"신은서", student:"010-3703-7194", guardian:"010-9329-7194"},
+      {name:"안상민", student:"010-6338-0299", guardian:"010-8706-0299"},
+      {name:"오서윤", student:"010-6622-1083", guardian:"010-8858-5913"},
+      {name:"이소미", student:"010-8025-0078", guardian:"010-3045-0087"},
+      {name:"이한별", student:"010-3617-4491", guardian:"010-3717-4491"},
+      {name:"정영수", student:"010-9380-2856", guardian:"010-2857-2856"},
+      {name:"조민재", student:"010-9575-5664", guardian:"010-5568-5664"},
+      {name:"황다현", student:"010-2080-0159", guardian:"010-4113-0159"},
+      {name:"황수빈", student:"010-5850-0416", guardian:"010-2378-1184"}] },
+  { id:'2-10', title:'2-10반', data:[{name:"강예슬", student:"010-8996-2629", guardian:"010-9992-2629"},
+      {name:"공영서", student:"010-9420-3969", guardian:"010-3959-1522"},
+      {name:"구수영", student:"010-5254-4780", guardian:"010-3446-4780"},
+      {name:"김예닮", student:"010-2260-2675", guardian:"010-8544-2271"},
+      {name:"김온유", student:"010-5805-1215", guardian:"010-4852-1254"},
+      {name:"김태림", student:"010-2858-6169", guardian:"010-3428-0212"},
+      {name:"김하진", student:"010-2960-1782", guardian:"010-2421-1782"},
+      {name:"마재은", student:"010-4054-3570", guardian:"010-9614-7700"},
+      {name:"민준서", student:"010-4039-6116", guardian:"010-3574-6119"},
+      {name:"박시원", student:"010-6880-2909", guardian:"010-6559-2909"},
+      {name:"박윤후", student:"010-8310-3122", guardian:"010-7646-3122"},
+      {name:"변재욱", student:"010-9206-1051", guardian:"010-8563-1051"},
+      {name:"부서현", student:"010-2173-8485", guardian:"010-3629-8486"},
+      {name:"서인우", student:"010-8497-1123", guardian:"010-4583-1123"},
+      {name:"서채영", student:"010-8834-0590", guardian:"010-3749-5576"},
+      {name:"신율", student:"010-5609-1798", guardian:"010-3872-1798"},
+      {name:"양정현", student:"010-8497-7388", guardian:"010-6859-7288"},
+      {name:"여한을", student:"010-5279-1821", guardian:"010-5578-1821"},
+      {name:"윤상현", student:"010-5683-7285", guardian:"010-8667-7585"},
+      {name:"윤혜림", student:"010-4717-2836", guardian:"010-4527-5947"},
+      {name:"이도연", student:"010-9079-5719", guardian:"010-5560-5719"},
+      {name:"이수아", student:"010-3085-9535", guardian:"010-7474-9535"},
+      {name:"이은재", student:"010-4921-4272", guardian:"010-3887-4272"},
+      {name:"이정윤", student:"010-2874-5064", guardian:"010-4564-5064"},
+      {name:"이지우", student:"010-5591-0631", guardian:"010-4841-8686"},
+      {name:"장연우", student:"010-3951-1028", guardian:"010-6516-0021"},
+      {name:"정윤경", student:"010-4558-2437", guardian:"010-8546-2437"},
+      {name:"최유빈", student:"010-8941-9240", guardian:"010-9811-0204"}] },
+  { id:'2-11', title:'2-11반', data:[ {name:"강동기", student:"010-8625-9125", guardian:"010-3838-9125"},
+      {name:"강채윤", student:"010-7678-4165", guardian:"010-3817-4165"},
+      {name:"김가영", student:"010-4707-6439", guardian:"010-8938-6439"},
+      {name:"김다희", student:"010-5737-2281", guardian:"010-2808-2281"},
+      {name:"김동건", student:"010-9134-4555", guardian:"010-6542-2868"},
+      {name:"김여원", student:"010-2461-7040", guardian:"010-5209-7040"},
+      {name:"김예원", student:"010-7323-6602", guardian:"010-3861-6602"},
+      {name:"김하은", student:"010-7572-8446", guardian:"010-7197-8446"},
+      {name:"김혜림", student:"010-5013-6627", guardian:"010-5046-6627"},
+      {name:"문지현", student:"010-3498-5655", guardian:"010-8224-5655"},
+      {name:"박보권", student:"010-9027-9245", guardian:"010-8546-9245"},
+      {name:"박연주", student:"010-3894-8109", guardian:"010-6736-8110"},
+      {name:"박재원", student:"010-5664-8112", guardian:"010-4488-8112"},
+      {name:"박지석", student:"010-6606-2465", guardian:"010-9427-6092"},
+      {name:"배채은", student:"010-7736-4925", guardian:"010-8274-8212"},
+      {name:"백경빈", student:"010-5823-9907", guardian:"010-4203-9907"},
+      {name:"손아연", student:"010-2880-5958", guardian:"010-9264-7437"},
+      {name:"이시헌", student:"010-5787-6943", guardian:"010-9277-6943"},
+      {name:"이현희", student:"010-9875-2324", guardian:"010-9816-2324"},
+      {name:"정서인", student:"010-6746-4522", guardian:"010-9085-4645"},
+      {name:"정소화", student:"010-4680-7923", guardian:"010-3801-3272"},
+      {name:"정유정", student:"010-3503-4906", guardian:"010-2550-2541"},
+      {name:"최현웅", student:"010-9877-5917", guardian:"010-2244-8389"},
+      {name:"추성빈", student:"010-7288-6850", guardian:"010-7677-6850"},
+      {name:"한정우", student:"010-3015-9539", guardian:"010-8973-9861"},
+      {name:"허정윤", student:"010-4786-3127", guardian:"010-9914-1555"},
+      {name:"황동현", student:"010-6476-8975", guardian:"010-2822-8975"}] },
+  { id:'2-12', title:'2-12반', data:[{name:"강재준", student:"010-9413-8355", guardian:"010-4572-4566"},
+      {name:"강찬형", student:"010-3209-6929", guardian:"010-5054-2789"},
+      {name:"김나경", student:"010-3554-6726", guardian:"010-3857-6726"},
+      {name:"김서진", student:"010-9808-0994", guardian:"010-4425-0994"},
+      {name:"김승운", student:"010-4177-9631", guardian:"010-9490-9631"},
+      {name:"김은지", student:"010-5701-1371", guardian:"010-8000-1371"},
+      {name:"나유진", student:"010-4808-9732", guardian:"010-4664-9732"},
+      {name:"박효정", student:"010-9026-3298", guardian:"010-3790-3298"},
+      {name:"배유림", student:"010-6444-2181", guardian:"010-4556-2191"},
+      {name:"서승주", student:"010-3685-7792", guardian:"010-5518-7792"},
+      {name:"송은채", student:"010-5680-4669", guardian:"010-3559-4669"},
+      {name:"송희용", student:"010-5791-4151", guardian:"010-3838-0792"},
+      {name:"이어진", student:"010-4997-4131", guardian:"010-2863-4131"},
+      {name:"이태현", student:"010-6613-4864", guardian:"010-7112-4864"},
+      {name:"정다현", student:"010-8290-5613", guardian:"010-8227-5613"},
+      {name:"정산인", student:"010-9017-4220", guardian:"010-5771-4220"},
+      {name:"정수호", student:"010-7791-0818", guardian:"010-9377-0818"},
+      {name:"정재윤", student:"010-8477-0669", guardian:"010-2557-0669"},
+      {name:"조아현", student:"010-5837-2457", guardian:"010-9023-2457"},
+      {name:"조은성", student:"010-4290-0449", guardian:"010-4992-0449"},
+      {name:"조휘진", student:"010-5739-9668", guardian:"010-4669-9889"},
+      {name:"최용주", student:"010-7589-0257", guardian:"010-7587-0251"},
+      {name:"최은채", student:"010-9137-5356", guardian:"010-2576-5356"},
+      {name:"한가은", student:"010-7398-5572", guardian:"010-9123-5572"},
+      {name:"황연서", student:"010-7169-8796", guardian:"010-8867-7456"}] },
+  { id:'2-13', title:'2-13반', data:[{name:"김가은", student:"010-4677-6439", guardian:"010-8938-6439"},
+      {name:"김기윤", student:"010-7409-4467", guardian:"010-2557-4467"},
+      {name:"김동하", student:"010-8889-1785", guardian:"010-9248-1785"},
+      {name:"김동혁", student:"010-6472-0759", guardian:"010-9740-0759"},
+      {name:"김라진", student:"010-5013-6355", guardian:"010-8401-6355"},
+      {name:"김보민", student:"010-9495-6719", guardian:"010-2808-9903"},
+      {name:"김성현", student:"010-2367-4171", guardian:"010-9516-4171"},
+      {name:"김예지", student:"010-3477-3908", guardian:"010-8608-3909"},
+      {name:"김윤후", student:"010-2550-2164", guardian:"010-8250-2164"},
+      {name:"박규리", student:"010-9964-5637", guardian:"010-2355-4537"},
+      {name:"박민식", student:"010-3322-8568", guardian:"010-4077-8568"},
+      {name:"박서윤", student:"010-4622-8031", guardian:"010-6285-4144"},
+      {name:"박서현", student:"010-4882-4295", guardian:"010-8518-4295"},
+      {name:"박예지", student:"010-5026-7024", guardian:"010-9310-5858"},
+      {name:"박예진", student:"010-7147-4288", guardian:"010-8821-4288"},
+      {name:"박주영", student:"010-3807-1433", guardian:"010-7395-2106"},
+      {name:"배서영", student:"010-8860-4647", guardian:"010-5518-9147"},
+      {name:"백시현", student:"010-9095-4184", guardian:"010-8504-4184"},
+      {name:"이가은", student:"010-3500-6596", guardian:"010-5288-6596"},
+      {name:"이수지", student:"010-2271-3189", guardian:"010-9307-3189"},
+      {name:"임세현", student:"010-9390-4988", guardian:"010-2093-4989"},
+      {name:"임재현", student:"010-4137-3959", guardian:"010-4236-3959"},
+      {name:"장소윤", student:"010-2378-6619", guardian:"010-3655-5454"},
+      {name:"최유건", student:"010-8858-1151", guardian:"010-4177-6888"},
+      {name:"하다현", student:"010-3141-9746", guardian:"010-3889-9746"},
+      {name:"한태웅", student:"010-9519-2422", guardian:"010-7791-2422"}] },
+];
+
+// ② 연락처 카드 UI
+function makeContactCard(d) {
+  const card = document.createElement('div');
+  card.className = "flex justify-between items-center p-2 border-b";
+
+  const left = document.createElement('div');
+  left.className = "flex items-center gap-3";
+
+  const nameLink = document.createElement('a');
+  nameLink.href = `tel:${(d.student||'').replace(/[^\d+]/g,'')}`;
+  nameLink.textContent = d.name || '';
+  nameLink.className = "font-semibold";
+
+  const phoneSmall = document.createElement('div');
+  phoneSmall.className = "text-xs text-gray-500";
+  phoneSmall.textContent = d.student || '';
+
+  left.appendChild(nameLink);
+  left.appendChild(phoneSmall);
+
+  const parentBtn = document.createElement('a');
+  parentBtn.href = `tel:${(d.parent || d.guardian || '').replace(/[^\d+]/g,'')}`;
+  parentBtn.textContent = "학부모";
+  parentBtn.className = "px-3 py-1 text-sm underline";
+
+  card.appendChild(left);
+  card.appendChild(parentBtn);
+  return card;
+}
+
+// ③ 씨앗 심기
+(function(){
+  const host = document.getElementById('contact-seeds');
+  if (!host || !Array.isArray(window.contactSeeds)) return;
+
+  // 서브탭 바
+  const bar = document.createElement('div');
+  bar.className = "mb-3 flex flex-wrap gap-2 border-b pb-2";
+  host.appendChild(bar);
+
+  // 패널 컨테이너
+  const panels = document.createElement('div');
+  host.appendChild(panels);
+
+  // 탭/패널 만들기
+  window.contactSeeds.forEach((seed, idx) => {
+    // 버튼
+    const btn = document.createElement('button');
+    btn.type = "button";
+    btn.textContent = seed.title || seed.id;
+    btn.className = "px-3 py-1 text-sm rounded";
+    if (idx === 0) btn.classList.add('bg-gray-200','font-semibold');
+    btn.addEventListener('click', () => switchContactTab(seed.id));
+    bar.appendChild(btn);
+
+    // 패널
+    const panel = document.createElement('section');
+    panel.id = `contact-${seed.id}-panel`;
+    panel.className = idx===0 ? "block" : "hidden";
+
+    const list = document.createElement('div');
+    list.id = `contact-${seed.id}-contacts`;
+    panel.appendChild(list);
+    panels.appendChild(panel);
+
+    (seed.data || []).forEach(d => list.appendChild(makeContactCard(d)));
+  });
+
+  // 탭 전환
+  window.switchContactTab = function(id){
+    [...bar.children].forEach((b, i) => {
+      b.classList.remove('bg-gray-200','font-semibold');
+      if (window.contactSeeds[i]?.id === id) {
+        b.classList.add('bg-gray-200','font-semibold');
+      }
+    });
+    window.contactSeeds.forEach(seed => {
+      const p = document.getElementById(`contact-${seed.id}-panel`);
+      if (p) p.className = (seed.id === id) ? "block" : "hidden";
+    });
+  };
+})();
+</script>
+
+<!-- 🟪 [BUS-SCRIPT v2] 버스 배정 로직: </body> 바로 위에 넣기 -->
+<script>
+/* =========================================================
+   🚌 버스 배정 (상단 4개 탭 → 누르면 서브/호차/목록 노출)
+   상단탭:
+     1) to_airport        = "학교에서 공항" (1~12호차)
+     2) jeju_124          = "제주 내 1, 2, 4일차" (1~13호차)
+     3) jeju_theme_d3     = "3일차 테마별" (힐링/액티비티A/액티비티B)
+     4) from_airport      = "공항에서 학교" (1~12호차)
+
+   - 학생 이름 클릭 → 연락망(contactSeeds)에서 학생전화 매칭, tel: 연결
+   - 탑승 체크박스 상태 localStorage에 저장/복원
+========================================================= */
+
+/* 연락망에서 학생 전화번호 인덱스 생성 */
+function buildPhoneIndex(){
+  const idx = new Map();
+  const seeds = (window.contactSeeds||[]);
+  for(const cls of seeds){
+    for(const row of (cls.data||[])){
+      if(!row?.name) continue;
+      const tel = (row.student||'').replace(/[^\d+]/g,'');
+      if(tel) idx.set(row.name, tel); // 동명이인일 땐 마지막 데이터 우선
+    }
+  }
+  return idx;
+}
+const PHONE_IDX = buildPhoneIndex();
+
+/* 유틸 */
+const toTel = v => (v||'').replace(/[^\d+]/g,'');
+const storageKey = (mode, sub, line, name) =>
+  `bus.boarded::${mode}::${sub||'-'}::${line}::${name}`;
+const getBoarded = (mode, sub, line, name) => {
+  try{ return localStorage.getItem(storageKey(mode, sub, line, name)) === '1'; }
+  catch(e){ return false; }
+};
+const setBoarded = (mode, sub, line, name, val) => {
+  try{
+    val ? localStorage.setItem(storageKey(mode, sub, line, name), '1')
+        : localStorage.removeItem(storageKey(mode, sub, line, name));
+  }catch(e){}
+};
+
+/* ===== 데이터 스키마 =====
+window.BUS_DATA = {
+  to_airport: { title:'학교에서 공항', lines:{ '1호차':{teachers:['...'], students:[{class:'2-1', name:'홍길동'}, ...]}, ... '12호차':{} } },
+  jeju_124:   { title:'제주 내 1, 2, 4일차', lines:{ '1호차':{...}, ..., '13호차':{...} } },
+  jeju_theme_d3:{
+    title:'3일차 테마별',
+    submodes:{
+      healing:   { title:'힐링',       lines:{ '1호차':{...}, '2호차':{...}, '3호차':{...}, '4호차':{...} } },
+      activityA: { title:'액티비티 A', lines:{ '5호차':{...}, '6호차':{...}, '7호차':{...}, '13호차':{...} } },
+      activityB: { title:'액티비티 B', lines:{ '8호차':{...}, '9호차':{...}, '10호차':{...}, '11호차':{...}, '12호차':{...} } },
+    }
+  },
+  from_airport:{ title:'공항에서 학교', lines:{ '1호차':{...}, ... '12호차':{...} } }
+}
+========================= */
+if(!window.BUS_DATA){
+  // 최소 샘플 (형식만 지키면 실제 데이터로 바로 교체 가능)
+  window.BUS_DATA = {
+    to_airport: {
+      title: '학교에서 공항',
+      lines: {
+        '1호차': { teachers:['홍길동','김교사'], students:[{class:'2-1', name:'김민지'},{class:'2-1', name:'김가은'}] },
+        '2호차': { teachers:['이선생'], students:[{class:'2-2', name:'박서윤'}] },
+        // ... 3~12호차 추가
+      }
+    },
+    jeju_124: {
+      title: '제주 내 1, 2, 4일차',
+      lines: {
+        '1호차': { teachers:['제주1'], students:[{class:'2-3', name:'고지원'}] },
+        // ... 2~13호차 추가
+      }
+    },
+    jeju_theme_d3: {
+      title: '3일차 테마별',
+      submodes: {
+        healing:   { title:'힐링',       lines:{ '1호차':{teachers:['힐링1'], students:[]},
+                                                '2호차':{teachers:['힐링2'], students:[]},
+                                                '3호차':{teachers:['힐링3'], students:[]},
+                                                '4호차':{teachers:['힐링4'], students:[]} } },
+        activityA: { title:'액티비티 A', lines:{ '5호차':{teachers:['A-5'], students:[]},
+                                                '6호차':{teachers:['A-6'], students:[]},
+                                                '7호차':{teachers:['A-7'], students:[]},
+                                                '13호차':{teachers:['A-13'], students:[]} } },
+        activityB: { title:'액티비티 B', lines:{ '8호차':{teachers:['B-8'], students:[]},
+                                                '9호차':{teachers:['B-9'], students:[]},
+                                                '10호차':{teachers:['B-10'], students:[]},
+                                                '11호차':{teachers:['B-11'], students:[]},
+                                                '12호차':{teachers:['B-12'], students:[]} } },
+      }
+    },
+    from_airport: {
+      title: '공항에서 학교',
+      lines: {
+        '1호차': { teachers:['복귀1'], students:[{class:'2-1', name:'김민지'}] },
+        '2호차': { teachers:['복귀2'], students:[] },
+        // ... 3~12호차 추가
+      }
+    }
+  };
+}
+
+
+// 학교→공항 1호차 (2-1반 전원 + 2-11반 3명)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+ 
+window.BUS_DATA.to_airport.lines['1호차'] = {
+  teachers: ['이은주','김규원'], // 필요 시 수정
+  students: [
+    // 2-1반
+    { class:'2-1', name:'강민찬' },
+    { class:'2-1', name:'김가은' },
+    { class:'2-1', name:'김민지' },
+    { class:'2-1', name:'김지민' },
+    { class:'2-1', name:'김현준' },
+    { class:'2-1', name:'노채원' },
+    { class:'2-1', name:'문민우' },
+    { class:'2-1', name:'박강재' },
+    { class:'2-1', name:'박지원' },
+    { class:'2-1', name:'백경민' },
+    { class:'2-1', name:'선희주' },
+    { class:'2-1', name:'손교창' },
+    { class:'2-1', name:'송시연' },
+    { class:'2-1', name:'안석범' },
+    { class:'2-1', name:'여민준' },
+    { class:'2-1', name:'윤시우' },
+    { class:'2-1', name:'윤준호' },
+    { class:'2-1', name:'윤휘식' },
+    { class:'2-1', name:'이주영' },
+    { class:'2-1', name:'이지한' },
+    { class:'2-1', name:'이지훈' },
+    { class:'2-1', name:'임승희' },
+    { class:'2-1', name:'정유리' },
+    { class:'2-1', name:'조세연' },
+    { class:'2-1', name:'조재환' },
+    { class:'2-1', name:'최유니' },
+    { class:'2-1', name:'탁연우' },
+
+    // 2-11반(추가)
+    { class:'2-11', name:'김혜림' },
+    { class:'2-11', name:'배채은' },
+    { class:'2-11', name:'최현웅' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 2호차 (기본 2-2반, 끝의 괄호 표기는 2-11반으로 처리)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['2호차'] = {
+  teachers: ['한효식','최웅진'], // 필요 시 수정
+  students: [
+    // 2-2반
+    { class:'2-2', name:'강여준' },
+    { class:'2-2', name:'강은찬' },
+    { class:'2-2', name:'김건우' },
+    { class:'2-2', name:'김도균' },
+    { class:'2-2', name:'김보영' },
+    { class:'2-2', name:'김석준' },
+    { class:'2-2', name:'김원영' },
+    { class:'2-2', name:'김지민' },
+    { class:'2-2', name:'김찬영' },
+    { class:'2-2', name:'남휘준' },
+    { class:'2-2', name:'박상언' },
+    { class:'2-2', name:'박신후' },
+    { class:'2-2', name:'박재은' },
+    { class:'2-2', name:'박한미루' },
+    { class:'2-2', name:'부명진' },
+    { class:'2-2', name:'손유리' },
+    { class:'2-2', name:'안지홍' },
+    { class:'2-2', name:'유건우' },
+    { class:'2-2', name:'유수린' },
+    { class:'2-2', name:'윤준희' },
+    { class:'2-2', name:'이민호' },
+    { class:'2-2', name:'이상오' },
+    { class:'2-2', name:'이정인' },
+    { class:'2-2', name:'이주은' },
+    { class:'2-2', name:'조예슬' },
+    { class:'2-2', name:'추영욱' },
+
+    // 2-11반(표기: (11반))
+    { class:'2-11', name:'김예원' },
+    { class:'2-11', name:'손아연' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 3호차 (전원 2-3반)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['3호차'] = {
+  teachers: ['권해경'], // 필요 시 수정
+  students: [
+    { class:'2-3', name:'고지원' },
+    { class:'2-3', name:'김건우' },
+    { class:'2-3', name:'김나균' },
+    { class:'2-3', name:'김대현' },
+    { class:'2-3', name:'김동윤' },
+    { class:'2-3', name:'김민재' },
+    { class:'2-3', name:'김민준' },
+    { class:'2-3', name:'김민지' },
+    { class:'2-3', name:'김수빈' },
+    { class:'2-3', name:'김윤지' },
+    { class:'2-3', name:'김지안' },
+    { class:'2-3', name:'서유은' },
+    { class:'2-3', name:'신주연' },
+    { class:'2-3', name:'이예준' },
+    { class:'2-3', name:'이재찬' },
+    { class:'2-3', name:'장우혁' },
+    { class:'2-3', name:'장현석' },
+    { class:'2-3', name:'조서은' },
+    { class:'2-3', name:'조하경' },
+    { class:'2-3', name:'조하윤' },
+    { class:'2-3', name:'진동현' },
+    { class:'2-3', name:'최세원' },
+    { class:'2-3', name:'최평진' },
+    { class:'2-3', name:'허정우' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 4호차 (반 표시 없으면 모두 2-4반, + 2-11반 2명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['4호차'] = {
+  teachers: ['김지은'], // 필요 시 수정
+  students: [
+    // 2-4반
+    { class:'2-4', name:'김대연' },
+    { class:'2-4', name:'김민준' },
+    { class:'2-4', name:'김민진' },
+    { class:'2-4', name:'김하민' },
+    { class:'2-4', name:'민정현' },
+    { class:'2-4', name:'배주호' },
+    { class:'2-4', name:'서유영' },
+    { class:'2-4', name:'선광민' },
+    { class:'2-4', name:'송시혁' },
+    { class:'2-4', name:'이도경' },
+    { class:'2-4', name:'이서영' },
+    { class:'2-4', name:'이정연' },
+    { class:'2-4', name:'이현서' },
+    { class:'2-4', name:'이현준' },
+    { class:'2-4', name:'장예진' },
+    { class:'2-4', name:'전은' },
+    { class:'2-4', name:'정세윤' },
+    { class:'2-4', name:'정재훈' },
+    { class:'2-4', name:'주수현' },
+    { class:'2-4', name:'최서영' },
+    { class:'2-4', name:'최은호' },
+    { class:'2-4', name:'허승리' },
+    { class:'2-4', name:'홍승범' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'김가영' },
+    { class:'2-11', name:'이현희' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 5호차 (반 표시 없으면 2-5반, + 2-11반 2명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['5호차'] = {
+  teachers: ['임영아','이영옥'], // 필요 시 수정
+  students: [
+    // 2-5반
+    { class:'2-5', name:'강민우' },
+    { class:'2-5', name:'강주현' },
+    { class:'2-5', name:'구서형' },
+    { class:'2-5', name:'권보경' },
+    { class:'2-5', name:'권호승' },
+    { class:'2-5', name:'김강민' },
+    { class:'2-5', name:'김건우' },
+    { class:'2-5', name:'김동헌' },
+    { class:'2-5', name:'박소현' },
+    { class:'2-5', name:'박재이' },
+    { class:'2-5', name:'박지민' },
+    { class:'2-5', name:'백지혜' },
+    { class:'2-5', name:'서지호' },
+    { class:'2-5', name:'송인성' },
+    { class:'2-5', name:'송해나' },
+    { class:'2-5', name:'신지웅' },
+    { class:'2-5', name:'양다연' },
+    { class:'2-5', name:'염아린' },
+    { class:'2-5', name:'이가연' },
+    { class:'2-5', name:'이도경' },
+    { class:'2-5', name:'이동영' },
+    { class:'2-5', name:'이소윤' },
+    { class:'2-5', name:'이유안' },
+    { class:'2-5', name:'전한비' },
+    { class:'2-5', name:'정준서' },
+    { class:'2-5', name:'한진우' },
+    { class:'2-5', name:'허서연' },
+    { class:'2-5', name:'고은서' },
+
+    // 2-11반(추가)
+    { class:'2-11', name:'김다희' },
+    { class:'2-11', name:'정유정' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 6호차 (반 표기 없으면 2-6반, + 2-11반 3명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['6호차'] = {
+  teachers: ['김명준','김재환'], // 필요 시 수정
+  students: [
+    // 2-6반
+    { class:'2-6', name:'강지효' },
+    { class:'2-6', name:'고준혁' },
+    { class:'2-6', name:'구준형' },
+    { class:'2-6', name:'김연우' },
+    { class:'2-6', name:'김영민' },
+    { class:'2-6', name:'김화민' },
+    { class:'2-6', name:'류경준' },
+    { class:'2-6', name:'류아형' },
+    { class:'2-6', name:'박건오' },
+    { class:'2-6', name:'박수빈' },
+    { class:'2-6', name:'박예빈' },
+    { class:'2-6', name:'박예진' },
+    { class:'2-6', name:'박태현' },
+    { class:'2-6', name:'배서윤' },
+    { class:'2-6', name:'변주상' },
+    { class:'2-6', name:'송현욱' },
+    { class:'2-6', name:'양진형' },
+    { class:'2-6', name:'이준서' },
+    { class:'2-6', name:'이지민' },
+    { class:'2-6', name:'이지서' },
+    { class:'2-6', name:'이혜원' },
+    { class:'2-6', name:'전혜윤' },
+    { class:'2-6', name:'정민규' },
+    { class:'2-6', name:'최성민' },
+    { class:'2-6', name:'최희주' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'김동건' },
+    { class:'2-11', name:'박보권' },
+    { class:'2-11', name:'황동현' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 7호차 (반 표기 없으면 2-7반, + 2-11반 2명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['7호차'] = {
+  teachers: ['황하나'], // 필요 시 수정
+  students: [
+    // 2-7반
+    { class:'2-7', name:'강지윤' },
+    { class:'2-7', name:'권세빈' },
+    { class:'2-7', name:'김다연' },
+    { class:'2-7', name:'김도경' },
+    { class:'2-7', name:'김도현' },
+    { class:'2-7', name:'김명군' },
+    { class:'2-7', name:'김민서' },
+    { class:'2-7', name:'김민주' },
+    { class:'2-7', name:'노가연' },
+    { class:'2-7', name:'박민규' },
+    { class:'2-7', name:'서형준' },
+    { class:'2-7', name:'선정민' },
+    { class:'2-7', name:'안하랑' },
+    { class:'2-7', name:'오민석' },
+    { class:'2-7', name:'윤채빈' },
+    { class:'2-7', name:'이준규' },
+    { class:'2-7', name:'이휘윤' },
+    { class:'2-7', name:'임지빈' },
+    { class:'2-7', name:'장현욱' },
+    { class:'2-7', name:'정현희' },
+    { class:'2-7', name:'조민채' },
+    { class:'2-7', name:'조연지' },
+    { class:'2-7', name:'최가은' },
+    { class:'2-7', name:'최지원' },
+    { class:'2-7', name:'하민찬' },
+    { class:'2-7', name:'현애다' },
+    { class:'2-7', name:'황정현' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'강동기' },
+    { class:'2-11', name:'한정우' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 8호차 (반 표기 없으면 2-8반, + 2-11 두 명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['8호차'] = {
+  teachers: ['유현주','천수진'], // 필요 시 수정
+  students: [
+    // 2-8반
+    { class:'2-8', name:'강은서' },
+    { class:'2-8', name:'김민준' },
+    { class:'2-8', name:'김민지' },
+    { class:'2-8', name:'노시후' },
+    { class:'2-8', name:'박수빈' },
+    { class:'2-8', name:'박시우' },
+    { class:'2-8', name:'박연아' },
+    { class:'2-8', name:'박준수' },
+    { class:'2-8', name:'박현주' },
+    { class:'2-8', name:'서형석' },
+    { class:'2-8', name:'안다은' },
+    { class:'2-8', name:'양가윤' },
+    { class:'2-8', name:'양예원' },
+    { class:'2-8', name:'엄태욱' },
+    { class:'2-8', name:'오유진' },
+    { class:'2-8', name:'윤세현' },
+    { class:'2-8', name:'윤예성' },
+    { class:'2-8', name:'이승언' },
+    { class:'2-8', name:'이준희' },
+    { class:'2-8', name:'이현서' },
+    { class:'2-8', name:'임시현' },
+    { class:'2-8', name:'장예린' },
+    { class:'2-8', name:'전유찬' },
+    { class:'2-8', name:'전혜림' },
+    { class:'2-8', name:'정유진' },
+    { class:'2-8', name:'정준우' },
+    { class:'2-8', name:'주우정' },
+    { class:'2-8', name:'진민주' },
+    { class:'2-8', name:'최지원' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'박재원' },
+    { class:'2-11', name:'백경빈' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 9호차 (반 표기 없으면 2-9반, + 2-11 두 명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['9호차'] = {
+  teachers: ['강영현'], // 필요 시 수정
+  students: [
+    // 2-9반
+    { class:'2-9', name:'구현지' },
+    { class:'2-9', name:'김리원' },
+    { class:'2-9', name:'김민' },
+    { class:'2-9', name:'김서현' },
+    { class:'2-9', name:'김수민' },
+    { class:'2-9', name:'김재서' },
+    { class:'2-9', name:'김종서' },
+    { class:'2-9', name:'김하경' },
+    { class:'2-9', name:'김하윤' },
+    { class:'2-9', name:'노혜진' },
+    { class:'2-9', name:'문소희' },
+    { class:'2-9', name:'박가람' },
+    { class:'2-9', name:'박민서' },
+    { class:'2-9', name:'박보현' },
+    { class:'2-9', name:'박성빈' },
+    { class:'2-9', name:'박예지' },
+    { class:'2-9', name:'박준후' },
+    { class:'2-9', name:'박호서' },
+    { class:'2-9', name:'신은서' },
+    { class:'2-9', name:'안상민' },
+    { class:'2-9', name:'오서윤' },
+    { class:'2-9', name:'이소미' },
+    { class:'2-9', name:'이한별' },
+    { class:'2-9', name:'정영수' },
+    { class:'2-9', name:'조민재' },
+    { class:'2-9', name:'황다현' },
+    { class:'2-9', name:'황수빈' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'강채윤' },
+    { class:'2-11', name:'김하은' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 10호차 (반 표기 없으면 2-10반, + 2-11반 2명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['10호차'] = {
+  teachers: ['권대혁','전병곤'], // 필요 시 수정
+  students: [
+    // 2-10반
+    { class:'2-10', name:'강예슬' },
+    { class:'2-10', name:'공영서' },
+    { class:'2-10', name:'구수영' },
+    { class:'2-10', name:'김예닮' },
+    { class:'2-10', name:'김온유' },
+    { class:'2-10', name:'김태림' },
+    { class:'2-10', name:'김하진' },
+    { class:'2-10', name:'마재은' },
+    { class:'2-10', name:'민준서' },
+    { class:'2-10', name:'박시원' },
+    { class:'2-10', name:'박윤후' },
+    { class:'2-10', name:'변재욱' },
+    { class:'2-10', name:'부서현' },
+    { class:'2-10', name:'서인우' },
+    { class:'2-10', name:'서채영' },
+    { class:'2-10', name:'신율' },
+    { class:'2-10', name:'양정현' },
+    { class:'2-10', name:'여한을' },
+    { class:'2-10', name:'윤상현' },
+    { class:'2-10', name:'윤혜림' },
+    { class:'2-10', name:'이도연' },
+    { class:'2-10', name:'이수아' },
+    { class:'2-10', name:'이은재' },
+    { class:'2-10', name:'이정윤' },
+    { class:'2-10', name:'이지우' },
+    { class:'2-10', name:'장연우' },
+    { class:'2-10', name:'정윤경' },
+    { class:'2-10', name:'최유빈' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'추성빈' },
+    { class:'2-11', name:'허정윤' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 11호차 (기본: 2-12반, + 2-11반 3명 포함)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['11호차'] = {
+  teachers: ['박은주','안병갑'], // 필요시 수정
+  students: [
+    // 2-12반
+    { class:'2-12', name:'강재준' },
+    { class:'2-12', name:'강찬형' },
+    { class:'2-12', name:'김나경' },
+    { class:'2-12', name:'김서진' },
+    { class:'2-12', name:'김승운' },
+    { class:'2-12', name:'김은지' },
+    { class:'2-12', name:'나유진' },
+    { class:'2-12', name:'박효정' },
+    { class:'2-12', name:'배유림' },
+    { class:'2-12', name:'서승주' },
+    { class:'2-12', name:'송은채' },
+    { class:'2-12', name:'송희용' },
+    { class:'2-12', name:'이어진' },
+    { class:'2-12', name:'이태현' },
+    { class:'2-12', name:'정다현' },
+    { class:'2-12', name:'정산인' },
+    { class:'2-12', name:'정수호' },
+    { class:'2-12', name:'정재윤' },
+    { class:'2-12', name:'조아현' },
+    { class:'2-12', name:'조은성' },
+    { class:'2-12', name:'조휘진' },
+    { class:'2-12', name:'최용주' },
+    { class:'2-12', name:'최은채' },
+    { class:'2-12', name:'한가은' },
+    { class:'2-12', name:'황연서' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'김여원' },
+    { class:'2-11', name:'정서인' },
+    { class:'2-11', name:'문지현' },
+  ]
+};
+</script>
+<script>
+// 학교→공항 12호차 (기본: 2-13반, + 2-11반 4명)
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.to_airport = window.BUS_DATA.to_airport || { title:'학교에서 공항', lines:{} };
+
+window.BUS_DATA.to_airport.lines['12호차'] = {
+  teachers: ['정윤호','양상현'], // 필요시 수정
+  students: [
+    // 2-13반
+    { class:'2-13', name:'김가은' },
+    { class:'2-13', name:'김기윤' },
+    { class:'2-13', name:'김동하' },
+    { class:'2-13', name:'김동혁' },
+    { class:'2-13', name:'김라진' },
+    { class:'2-13', name:'김보민' },
+    { class:'2-13', name:'김성현' },
+    { class:'2-13', name:'김예지' },
+    { class:'2-13', name:'김윤후' },
+    { class:'2-13', name:'박규리' },
+    { class:'2-13', name:'박민식' },
+    { class:'2-13', name:'박서윤' },
+    { class:'2-13', name:'박서현' },
+    { class:'2-13', name:'박예지' },
+    { class:'2-13', name:'박예진' },
+    { class:'2-13', name:'박주영' },
+    { class:'2-13', name:'배서영' },
+    { class:'2-13', name:'백시현' },
+    { class:'2-13', name:'이가은' },
+    { class:'2-13', name:'이수지' },
+    { class:'2-13', name:'임세현' },
+    { class:'2-13', name:'임재현' },
+    { class:'2-13', name:'장소윤' },
+    { class:'2-13', name:'최유건' },
+    { class:'2-13', name:'하다현' },
+    { class:'2-13', name:'한태웅' },
+
+    // 2-11반 추가
+    { class:'2-11', name:'박연주' },
+    { class:'2-11', name:'이시헌' },
+    { class:'2-11', name:'박지석' },
+    { class:'2-11', name:'정소화' },
+  ]
+};
+</script>
+
+<script>
+// 제주 내 1, 2, 4일차 : 1호차~13호차 = 2-1반~2-13반 자동 구성
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.jeju_124 = window.BUS_DATA.jeju_124 || { title:'제주 내 1, 2, 4일차', lines:{} };
+
+(function seedJeju124FromContacts(){
+  const seeds = window.contactSeeds || [];
+  const lines = window.BUS_DATA.jeju_124.lines;
+
+  for (let i = 1; i <= 13; i++) {
+    const classId = `2-${i}`;             // 2-1, 2-2 … 2-13
+    const busName = `${i}호차`;
+
+    // 이미 수동으로 넣어둔 호차가 있으면 덮어쓰지 않음
+    if (lines[busName]) continue;
+
+    const seed = seeds.find(s => s.id === classId);
+    if (!seed) continue;
+
+    lines[busName] = {
+      teachers: [], // 필요하면 ['인솔1','인솔2']로 채우세요
+      students: (seed.data || [])
+        .filter(r => r?.name)
+        .map(r => ({ class: classId, name: r.name }))
+    };
+  }
+})();
+</script>
+<script>
+/* === [from_airport] 공항→학교: 1~12호차 수동 배정 (정리본) === */
+window.BUS_DATA = window.BUS_DATA || {};
+window.BUS_DATA.from_airport = window.BUS_DATA.from_airport || { title:'공항에서 학교', lines:{} };
+
+// 연락망에서 해당 반 전원 가져오는 헬퍼(한 번만 정의)
+function roster(classId){
+  const seed = (window.contactSeeds || []).find(s=>s.id===classId);
+  return (seed?.data || [])
+    .filter(r => r?.name)
+    .map(r => ({ class: classId, name: r.name }));
+}
+
+const L = window.BUS_DATA.from_airport.lines;
+
+// 1호차: 1반
+L['1호차'] = { teachers:['이은주','김규은'], students: roster('2-1') };
+// 2호차: 2반
+L['2호차'] = { teachers:['한효식','최웅진'], students: roster('2-2') };
+// 3호차: 7반
+L['3호차'] = { teachers:['황하나','이영옥'], students: roster('2-7') };
+// 4호차: 9반
+L['4호차'] = { teachers:['강영현'], students: roster('2-9') };
+
+// 5호차: 11반 + 3반 일부
+L['5호차'] = {
+  teachers:['천수진'],
+  students: [
+    ...roster('2-11'),
+    ...['김민지','김수빈','김윤지','조서은'].map(n=>({ class:'2-3', name:n })),
+  ]
+};
+
+// 6호차: 13반 + 3반 일부
+L['6호차'] = {
+  teachers:['정윤호','전병곤'],
+  students: [
+    ...roster('2-13'),
+    ...['김지안','서유은','신주연','조하경','조하윤'].map(n=>({ class:'2-3', name:n })),
+  ]
+};
+
+// 7호차: 4반
+L['7호차']  = { teachers:['김지은'], students: roster('2-4')  };
+// 8호차: 5반
+L['8호차']  = { teachers:['임영아'], students: roster('2-5')  };
+// 9호차: 6반
+L['9호차']  = { teachers:['김명준','양상현'], students: roster('2-6')  };
+// 10호차: 8반
+L['10호차'] = { teachers:[‘유현주'], students: roster('2-8')  };
+
+// 11호차: 10반 + 3반 일부
+L['11호차'] = {
+  teachers:['권대혁','권해경'],
+  students: [
+    ...roster('2-10'),
+    ...['고지원','김건우','김나균','김대현','김동윤','김민재','김민준'].map(n=>({ class:'2-3', name:n })),
+  ]
+};
+
+// 12호차: 12반 + 3반 일부
+L['12호차'] = {
+  teachers:['박은주','안병갑'],
+  students: [
+    ...roster('2-12'),
+    ...['이예준','이재찬','장우혁','장현석','진동현','최세원','최평진','허정우'].map(n=>({ class:'2-3', name:n })),
+  ]
+};
+/* === [from_airport] 정리본 끝 === */
+</script>
+
+
+/* DOM */
+const elModes    = document.getElementById('bus-modes');
+const elSubModes = document.getElementById('bus-submodes');
+const elLines    = document.getElementById('bus-classbar');
+const elList     = document.getElementById('bus-list');
+
+/* 상태: 초기엔 아무 탭도 선택 안 함 → 상단 4개만 보이게 */
+let CURRENT_MODE = null;
+let CURRENT_SUBMODE = null; // 3일차 테마에서만 사용
+let CURRENT_LINE = null;
+
+/* 상단탭(4개) */
+const MODE_ORDER = [
+  ['to_airport','학교에서 공항'],
+  ['jeju_124','제주 내 1, 2, 4일차'],
+  ['jeju_theme_d3','3일차 테마별'],
+  ['from_airport','공항에서 학교'],
+];
+function renderModeTabs(){
+  elModes.innerHTML = '';
+  for(const [key,label] of MODE_ORDER){
+    if(!window.BUS_DATA[key]) continue;
+    const b = document.createElement('button');
+    b.type='button'; b.textContent = label;
+    b.className = 'px-3 py-1 rounded bg-gray-100';
+    if(key===CURRENT_MODE) b.classList.add('bg-gray-200','font-semibold');
+    b.addEventListener('click', ()=>{
+      CURRENT_MODE = key; CURRENT_SUBMODE = null; CURRENT_LINE = null;
+      renderModeTabs();
+      renderSubModeTabs();
+      renderLineTabs();
+      renderPassengerList();
+    });
+    elModes.appendChild(b);
+  }
+}
+
+/* 3일차 테마 서브탭 */
+function renderSubModeTabs(){
+  const isTheme = (CURRENT_MODE==='jeju_theme_d3');
+  elSubModes.classList.toggle('hidden', !isTheme);
+  elSubModes.innerHTML = '';
+  if(!isTheme) return;
+
+  const sub = window.BUS_DATA.jeju_theme_d3?.submodes || {};
+  const order = [['healing','힐링'],['activityA','액티비티 A'],['activityB','액티비티 B']];
+  if(!CURRENT_SUBMODE) CURRENT_SUBMODE = order.find(([k])=>sub[k])?.[0] || Object.keys(sub)[0];
+
+  for(const [k,label] of order){
+    if(!sub[k]) continue;
+    const b = document.createElement('button');
+    b.type='button'; b.textContent = label;
+    b.className = 'px-3 py-1 rounded bg-gray-100';
+    if(k===CURRENT_SUBMODE) b.classList.add('bg-gray-200','font-semibold');
+    b.addEventListener('click', ()=>{
+      CURRENT_SUBMODE = k; CURRENT_LINE = null;
+      renderSubModeTabs(); renderLineTabs(); renderPassengerList();
+    });
+    elSubModes.appendChild(b);
+  }
+}
+
+/* 호차(버스) 탭 */
+function getCurrentLinesObj(){
+  const modeObj = window.BUS_DATA[CURRENT_MODE];
+  if(!modeObj) return {};
+  if(CURRENT_MODE==='jeju_theme_d3'){
+    const sub = modeObj.submodes?.[CURRENT_SUBMODE];
+    return sub?.lines || {};
+  }
+  return modeObj.lines || {};
+}
+function renderLineTabs(){
+  elLines.innerHTML = '';
+  const lines = getCurrentLinesObj();
+  const names = Object.keys(lines);
+
+  // 라인(호차) 탭 보이기/숨기기
+  elLines.classList.toggle('hidden', names.length === 0);
+  if(!names.length) return;
+
+  if(!CURRENT_LINE) CURRENT_LINE = names[0];
+
+  for(const n of names){
+    const b = document.createElement('button');
+    b.type='button'; b.textContent = n;
+    b.className = 'px-3 py-1 rounded bg-gray-100';
+    if(n===CURRENT_LINE) b.classList.add('bg-gray-200','font-semibold');
+    b.addEventListener('click', ()=>{
+      CURRENT_LINE = n; renderLineTabs(); renderPassengerList();
+    });
+    elLines.appendChild(b);
+  }
+}
+
+/* 목록 렌더 */
+function phoneForStudent(name){ return PHONE_IDX.get(name) || ''; }
+
+function rowEl({klass, name}, mode, sub, line){
+  const tel = phoneForStudent(name);
+  const wrap = document.createElement('div');
+  wrap.className = 'flex items-center justify-between p-3 bg-white';
+
+  const left = document.createElement('div');
+  left.className = 'flex items-center gap-3';
+
+  const badge = document.createElement('span');
+  badge.className = 'text-xs px-2 py-0.5 rounded-full bg-gray-100';
+  badge.textContent = `${klass}반`;
+
+  const nameA = document.createElement('a');
+  nameA.className = 'font-medium underline'; nameA.textContent = name;
+  if(tel){ nameA.href = `tel:${toTel(tel)}`; nameA.setAttribute('aria-label', `${name} 학생에게 전화`); }
+  else{ nameA.classList.add('opacity-40','pointer-events-none'); nameA.title='연락망에 학생 전화번호가 없습니다'; }
+
+  left.appendChild(badge); left.appendChild(nameA);
+
+  const right = document.createElement('label');
+  right.className = 'flex items-center gap-2 text-sm';
+  const cb = document.createElement('input');
+  cb.type='checkbox';
+  cb.checked = getBoarded(mode, sub, line, name);
+  cb.addEventListener('change', ()=> setBoarded(mode, sub, line, name, cb.checked));
+  right.appendChild(cb); right.appendChild(document.createTextNode('탑승'));
+
+  wrap.appendChild(left); wrap.appendChild(right);
+  return wrap;
+}
+
+function renderPassengerList(){
+  elList.innerHTML = '';
+
+  if(!CURRENT_MODE){
+    elList.innerHTML = '<div class="p-3 text-sm text-gray-500">상단 탭을 먼저 선택하세요.</div>';
+    return;
+  }
+
+  const lines = getCurrentLinesObj();
+  const cur = lines[CURRENT_LINE];
+  if(!cur){
+    elList.innerHTML = '<div class="p-3 text-sm text-gray-500">데이터가 없습니다.</div>';
+    return;
+  }
+
+  const teach = (cur.teachers||[]).filter(Boolean).slice(0,2);
+  const head = document.createElement('div');
+  head.className='p-3 bg-indigo-50 border-b';
+  head.innerHTML = `<div class="font-semibold">인솔교사: ${teach.join(', ')||'미정'}</div>`;
+  elList.appendChild(head);
+
+  const students = (cur.students||[]).map(s=>({
+    klass:(s.class||s.klass||'').replace(/반$/,''),
+    name:s.name||''
+  })).filter(s=>s.name);
+
+  if(!students.length){
+    const empty = document.createElement('div');
+    empty.className='p-3 text-sm text-gray-500';
+    empty.textContent='학생 배정 없음';
+    elList.appendChild(empty);
+    return;
+  }
+
+  students.forEach(s=> elList.appendChild(rowEl(s, CURRENT_MODE, CURRENT_SUBMODE, CURRENT_LINE)));
+}
+
+/* 초기화: 처음엔 상단 4개 탭만 */
+function initBusUI(){
+  renderModeTabs();                 // 상단 4개만 보이게
+  elSubModes.classList.add('hidden');
+  elLines.classList.add('hidden');
+  elList.innerHTML = '<div class="p-3 text-sm text-gray-500">상단 탭을 먼저 선택하세요.</div>';
+}
+document.addEventListener('DOMContentLoaded', initBusUI);
+</script>
+
+<script>
+(function(){
+  // BUS_DATA 경로 보장
+  window.BUS_DATA = window.BUS_DATA || {};
+  const bd = window.BUS_DATA;
+  bd.jeju_theme_d3 = bd.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  bd.jeju_theme_d3.submodes = bd.jeju_theme_d3.submodes || {};
+  const healing = bd.jeju_theme_d3.submodes.healing = bd.jeju_theme_d3.submodes.healing || { title:'힐링', lines:{} };
+
+  // ✅ 3일차 힐링 1호차
+  healing.lines['1호차'] = {
+    teachers: ['황하나'], // 인솔교사 이름 0~2명 넣기 예: ['황하나']
+    students: [
+      // 2-1반
+      { class:'2-1', name:'김가은' },
+      { class:'2-1', name:'김민지' },
+      { class:'2-1', name:'선희주' },
+      { class:'2-1', name:'송시연' },
+      { class:'2-1', name:'윤시우' },
+      { class:'2-1', name:'이주영' },
+      { class:'2-1', name:'정유리' },
+      { class:'2-1', name:'조세연' },
+      { class:'2-1', name:'최유니' },
+
+      // 2-2반
+      { class:'2-2', name:'강여준' },
+      { class:'2-2', name:'김건우' },
+      { class:'2-2', name:'김보영' },
+      { class:'2-2', name:'김원영' },
+      { class:'2-2', name:'남휘준' },
+      { class:'2-2', name:'유수린' },
+      { class:'2-2', name:'추영욱' },
+
+      // 2-3반
+      { class:'2-3', name:'김민지' },
+      { class:'2-3', name:'김수빈' },
+      { class:'2-3', name:'김윤지' },
+      { class:'2-3', name:'서유은' },
+      { class:'2-3', name:'신주연' },
+      { class:'2-3', name:'장현석' },
+      { class:'2-3', name:'조서은' },
+      { class:'2-3', name:'조하경' },
+      { class:'2-3', name:'진동현' },
+    ]
+  };
+
+  // UI 즉시 갱신(버스 스크립트가 로드돼 있을 때)
+  if (typeof renderModeTabs==='function') {
+    window.CURRENT_MODE = 'jeju_theme_d3';
+    window.CURRENT_SUBMODE = 'healing';
+    window.CURRENT_LINE = '1호차';
+    renderModeTabs(); renderSubModeTabs(); renderLineTabs(); renderPassengerList();
+  }
+})();
+</script>
+<script>
+(function(){
+  // BUS_DATA 및 힐링 라인 보장
+  window.BUS_DATA = window.BUS_DATA || {};
+  const bd = window.BUS_DATA;
+  bd.jeju_theme_d3 = bd.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  bd.jeju_theme_d3.submodes = bd.jeju_theme_d3.submodes || {};
+  const healing = bd.jeju_theme_d3.submodes.healing = bd.jeju_theme_d3.submodes.healing || { title:'힐링', lines:{} };
+
+  // ✅ 힐링 2호차 탑승 명단
+  healing.lines['2호차'] = {
+    teachers: [/* '임영아','최웅진' */],
+    students: [
+      // 2-4반
+      { class:'2-4', name:'김대연' },
+      { class:'2-4', name:'김민진' },
+      { class:'2-4', name:'김하민' },
+      { class:'2-4', name:'민정현' },
+      { class:'2-4', name:'서유영' },
+      { class:'2-4', name:'이도경' },
+      { class:'2-4', name:'이서영' },
+      { class:'2-4', name:'이정연' },
+      { class:'2-4', name:'이현서' },
+      { class:'2-4', name:'장예진' },
+      { class:'2-4', name:'전은' },
+      { class:'2-4', name:'정재훈' },
+      { class:'2-4', name:'주수현' },
+      { class:'2-4', name:'최은호' },
+
+      // 2-5반
+      { class:'2-5', name:'강주현' },
+      { class:'2-5', name:'박소현' },
+      { class:'2-5', name:'박재이' },
+      { class:'2-5', name:'박지민' },
+      { class:'2-5', name:'백지혜' },
+      { class:'2-5', name:'송해나' },
+      { class:'2-5', name:'허서연' },
+      { class:'2-5', name:'고은서' },
+
+      // 2-13반
+      { class:'2-13', name:'김기윤' },
+      { class:'2-13', name:'김예지' },
+    ]
+  };
+
+  // UI 즉시 갱신(버스 UI 스크립트가 있는 경우)
+  if (typeof renderModeTabs==='function') {
+    window.CURRENT_MODE = 'jeju_theme_d3';
+    window.CURRENT_SUBMODE = 'healing';
+    window.CURRENT_LINE = '2호차';
+    renderModeTabs(); renderSubModeTabs(); renderLineTabs(); renderPassengerList();
+  }
+})();
+</script>
+<!-- [BUS PATCH] 3일차 테마별 > 힐링 > 3호차 -->
+<script>
+(function(){
+  window.BUS_DATA = window.BUS_DATA || {};
+  const root = window.BUS_DATA.jeju_theme_d3 = window.BUS_DATA.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  const heal = root.submodes.healing = root.submodes.healing || { title:'힐링', lines:{} };
+
+  heal.lines['3호차'] = {
+    teachers: ['강영현'], // 필요 시 ['인솔1','인솔2']로 바꾸세요
+    students: [
+      {class:'6반', name:'강지효'},
+      {class:'6반', name:'박수빈'},
+      {class:'6반', name:'정민규'},
+
+      {class:'7반', name:'강지윤'},
+      {class:'7반', name:'김다연'},
+      {class:'7반', name:'김도경'},
+      {class:'7반', name:'김민서'},
+      {class:'7반', name:'서형준'},
+      {class:'7반', name:'선정민'},
+      {class:'7반', name:'안하랑'},
+      {class:'7반', name:'윤채빈'},
+      {class:'7반', name:'이휘윤'},
+      {class:'7반', name:'정현희'},
+      {class:'7반', name:'조민채'},
+      {class:'7반', name:'조연지'},
+      {class:'7반', name:'최지원'},
+      {class:'7반', name:'현애다'},
+
+      {class:'8반', name:'양가윤'},
+      {class:'8반', name:'이현서'},
+      {class:'8반', name:'전혜림'},
+      {class:'8반', name:'최지원'},
+      {class:'8반', name:'이승언'},
+
+      {class:'9반', name:'김수민'},
+      {class:'9반', name:'김하경'},
+      {class:'9반', name:'김하윤'},
+      {class:'9반', name:'박보현'},
+      {class:'9반', name:'황수빈'}
+    ]
+  };
+})();
+</script>
+<!-- [BUS PATCH] 3일차 테마별 > 힐링 > 4호차 -->
+<script>
+(function(){
+  window.BUS_DATA = window.BUS_DATA || {};
+  const root = window.BUS_DATA.jeju_theme_d3 = window.BUS_DATA.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  const heal = root.submodes.healing = root.submodes.healing || { title:'힐링', lines:{} };
+
+  heal.lines['4호차'] = {
+    teachers: ['김지은',‘김규원’], // 필요하면 ['인솔1','인솔2']로 수정
+    students: [
+      {class:'10반', name:'강예슬'},
+      {class:'10반', name:'구수영'},
+      {class:'10반', name:'김온유'},
+      {class:'10반', name:'김하진'},
+      {class:'10반', name:'박시원'},
+      {class:'10반', name:'양정현'},
+      {class:'10반', name:'이도연'},
+      {class:'10반', name:'이정윤'},
+      {class:'10반', name:'이지우'},
+
+      {class:'11반', name:'강채윤'},
+      {class:'11반', name:'김가영'},
+      {class:'11반', name:'김여원'},
+      {class:'11반', name:'김예원'},
+      {class:'11반', name:'손아연'},
+      {class:'11반', name:'이현희'},
+      {class:'11반', name:'최현웅'},
+      {class:'11반', name:'추성빈'},
+      {class:'11반', name:'허정윤'},
+
+      {class:'12반', name:'김서진'},
+      {class:'12반', name:'서승주'},
+      {class:'12반', name:'송희용'},
+      {class:'12반', name:'정산인'},
+      {class:'12반', name:'조아현'},
+      {class:'12반', name:'조은성'},
+      {class:'12반', name:'조휘진'},
+      {class:'12반', name:'최은채'},
+      {class:'12반', name:'황연서'}
+    ]
+  };
+})();
+</script>
+
+<!-- [BUS PATCH] 3일차 테마별 > 액티비티 A > 5호차 -->
+<script>
+(function(){
+  window.BUS_DATA = window.BUS_DATA || {};
+  const root = window.BUS_DATA.jeju_theme_d3 = window.BUS_DATA.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  const actA = root.submodes.activityA = root.submodes.activityA || { title:'액티비티 A', lines:{} };
+
+  actA.lines['5호차'] = {
+    teachers: ['이은주',‘이영옥’], // 필요 시 ['인솔1','인솔2']로 교체
+    students: [
+      // 1반
+      {class:'1반', name:'강민찬'},
+      {class:'1반', name:'김지민'},
+      {class:'1반', name:'김현준'},
+      {class:'1반', name:'노채원'},
+      {class:'1반', name:'문민우'},
+
+      {class:'1반', name:'박지원'},
+      {class:'1반', name:'백경민'},
+      {class:'1반', name:'손교창'},
+      {class:'1반', name:'안석범'},
+      {class:'1반', name:'여민준'},
+      {class:'1반', name:'윤준호'},
+      {class:'1반', name:'윤휘식'},
+
+      {class:'1반', name:'이지훈'},
+      {class:'1반', name:'임승희'},
+      {class:'1반', name:'조재환'},
+      {class:'1반', name:'탁연우'},
+
+      // 4반
+      {class:'4반', name:'배주호'},
+      {class:'4반', name:'선광민'},
+      {class:'4반', name:'송시혁'},
+      {class:'4반', name:'이현준'},
+      {class:'4반', name:'정세윤'},
+      {class:'4반', name:'최서영'},
+      {class:'4반', name:'허승리'},
+      {class:'4반', name:'홍승범'},
+
+      // 9반
+      {class:'9반', name:'김재서'},
+      {class:'9반', name:'안상민'},
+      {class:'9반', name:'박준후'}
+    ]
+  };
+})();
+</script>
+<!-- [BUS PATCH] 3일차 테마별 > 액티비티 A > 6호차 -->
+<script>
+(function(){
+  window.BUS_DATA = window.BUS_DATA || {};
+  const root = window.BUS_DATA.jeju_theme_d3 = window.BUS_DATA.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  const actA = root.submodes.activityA = root.submodes.activityA || { title:'액티비티 A', lines:{} };
+
+  actA.lines['6호차'] = {
+    teachers: ['박은주',‘전병곤’], // 필요하면 ['인솔1','인솔2']로 교체
+    students: [
+      // 2반
+      {class:'2반', name:'강은찬'},
+      {class:'2반', name:'김도균'},
+      {class:'2반', name:'김석준'},
+      {class:'2반', name:'김지민'},
+      {class:'2반', name:'김찬영'},
+      {class:'2반', name:'박상언'},
+      {class:'2반', name:'박신후'},
+      {class:'2반', name:'박재은'},
+      {class:'2반', name:'박한미루'},
+      {class:'2반', name:'부명진'},
+      {class:'2반', name:'손유리'},
+      {class:'2반', name:'안지홍'},
+      {class:'2반', name:'유건우'},
+      {class:'2반', name:'윤준희'},
+      {class:'2반', name:'이민호'},
+      {class:'2반', name:'이상오'},
+      {class:'2반', name:'이정인'},
+      {class:'2반', name:'이주은'},
+      {class:'2반', name:'조예슬'},
+
+      // 12반
+      {class:'12반', name:'김나경'},
+      {class:'12반', name:'김은지'},
+      {class:'12반', name:'나유진'},
+      {class:'12반', name:'박효정'},
+      {class:'12반', name:'배유림'},
+      {class:'12반', name:'송은채'},
+      {class:'12반', name:'정다현'},
+      {class:'12반', name:'한가은'},
+    ]
+  };
+})();
+</script>
+<script>
+(function(){
+  // 데이터 트리 보장
+  window.BUS_DATA = window.BUS_DATA || {};
+  const root = window.BUS_DATA.jeju_theme_d3 = window.BUS_DATA.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  const actA = root.submodes.activityA = root.submodes.activityA || { title:'액티비티 A', lines:{} };
+
+  // ✅ 액티비티 A ▸ 7호차
+  actA.lines['7호차'] = {
+    teachers: [/* '천수진‘ */],
+    students: [
+      // 3반
+      { class:'3반', name:'고지원' },
+      { class:'3반', name:'김나균' },
+      { class:'3반', name:'김대현' },
+      { class:'3반', name:'김동윤' },
+      { class:'3반', name:'김민재' },
+      { class:'3반', name:'김민준' },
+      { class:'3반', name:'김지안' },
+      { class:'3반', name:'이예준' },
+      { class:'3반', name:'이재찬' },
+      { class:'3반', name:'장우혁' },
+      { class:'3반', name:'조하윤' },
+      { class:'3반', name:'최세원' },
+      { class:'3반', name:'최평진' },
+      { class:'3반', name:'허정우' },
+
+      // 7반
+      { class:'7반', name:'권세빈' },
+      { class:'7반', name:'김도현' },
+      { class:'7반', name:'김명군' },
+      { class:'7반', name:'김민주' },
+      { class:'7반', name:'박민규' },
+      { class:'7반', name:'오민석' },
+      { class:'7반', name:'이준규' },
+      { class:'7반', name:'장현욱' },
+      { class:'7반', name:'최가은' },
+      { class:'7반', name:'하민찬' },
+      { class:'7반', name:'황정현' },
+
+      // 6반
+      { class:'6반', name:'변주상' },
+
+      // 5반
+      { class:'5반', name:'이가연' },
+      { class:'5반', name:'전한지' },
+
+      // 8반
+      { class:'8반', name:'정준우' },
+    ]
+  };
+
+  // UI가 이미 로드되어 있으면 바로 이 라인으로 전환(옵션)
+  if (typeof renderModeTabs==='function') {
+    window.CURRENT_MODE = 'jeju_theme_d3';
+    window.CURRENT_SUBMODE = 'activityA';
+    window.CURRENT_LINE = '7호차';
+    renderModeTabs(); renderSubModeTabs(); renderLineTabs(); renderPassengerList();
+  }
+})();
+</script>
+
+<!-- [BUS PATCH] 3일차 테마별 > 액티비티 A > 13호차 -->
+<script>
+(function(){
+  window.BUS_DATA = window.BUS_DATA || {};
+  const root = window.BUS_DATA.jeju_theme_d3 = window.BUS_DATA.jeju_theme_d3 || { title:'3일차 테마별', submodes:{} };
+  const actA = root.submodes.activityA = root.submodes.activityA || { title:'액티비티 A', lines:{} };
+
+  actA.lines['13호차'] = {
+    teachers: ['정윤호',‘김재환’], // 필요시 ['인솔1','인솔2'] 로 수정
+    students: [
+      // 13반
+      {class:'13반', name:'김가은'},
+      {class:'13반', name:'김동혁'},
+      {class:'13반', name:'김라진'},
+      {class:'13반', name:'김보민'},
+      {class:'13반', name:'김성현'},
+      {class:'13반', name:'김윤후'},
+      {class:'13반', name:'박규리'},
+      {class:'13반', name:'박민식'},
+      {class:'13반', name:'박서윤'},
+      {class:'13반', name:'박서현'},
+      {class:'13반', name:'박예지'},
+      {class:'13반', name:'박예진'},
+      {class:'13반', name:'박주영'},
+      {class:'13반', name:'배서영'},
+      {class:'13반', name:'백시현'},
+      {class:'13반', name:'이가은'},
+      {class:'13반', name:'이수지'},
+      {class:'13반', name:'임세현'},
+      {class:'13반', name:'임재현'},
+      {class:'13반', name:'장소윤'},
+      {class:'13반', name:'하다현'},
+      {class:'13반', name:'한태웅'},
+
+      // 5반
+      {class:'5반', name:'김강민'},
+      {class:'5반', name:'한진우'},
+      {class:'5반', name:'이유안'},
+
+      // 8·9·11반
+      {class:'8반',  name:'강은서'},
+      {class:'9반',  name:'박민서'},
+      {class:'11반', name:'정서인'},
+    ]
+  };
+})();
+</script>
+<script>
+// ✅ 액티비티 B ▸ 8호차 탑승 명단
+window.BUS_DATA.jeju_theme_d3.submodes.activityB.lines['8호차'] = {
+  teachers: ['김명준', '안병갑'], // 필요시 실제 인솔교사 이름으로 바꾸세요(최대 2명)
+  students: [
+    // 2-6반
+    { class:'2-6', name:'고준혁' },
+    { class:'2-6', name:'구준형' },
+    { class:'2-6', name:'김연우' },
+    { class:'2-6', name:'김영민' },
+    { class:'2-6', name:'김화민' },
+    { class:'2-6', name:'류경준' },
+    { class:'2-6', name:'류아형' },
+    { class:'2-6', name:'박건오' },
+    { class:'2-6', name:'박예빈' },
+    { class:'2-6', name:'박예진' },
+    { class:'2-6', name:'박태현' },
+    { class:'2-6', name:'배서윤' },
+    { class:'2-6', name:'송현욱' },
+    { class:'2-6', name:'양진형' },
+    { class:'2-6', name:'이준서' },
+    { class:'2-6', name:'이지민' },
+    { class:'2-6', name:'이지서' },
+    { class:'2-6', name:'이혜원' },
+    { class:'2-6', name:'전혜윤' },
+    { class:'2-6', name:'최성민' },
+    { class:'2-6', name:'최희주' },
+
+    // 2-5반
+    { class:'2-5', name:'권보경' },
+    { class:'2-5', name:'염아린' },
+    { class:'2-5', name:'이도경' },
+    { class:'2-5', name:'이소윤' },
+
+    // 2-3반
+    { class:'2-3', name:'김건우' },
+  ]
+};
+</script>
+<script>
+// 액티비티 B · 9호차 (덮어쓰기/신규 생성)
+window.BUS_DATA.jeju_theme_d3.submodes.activityB.lines['9호차'] = {
+  teachers: ['유현주'], // 필요시 수정
+  students: [
+    {klass:'8', name:'김민준'},
+    {klass:'8', name:'김민지'},
+    {klass:'8', name:'노시후'},
+    {klass:'8', name:'박수빈'},
+    {klass:'8', name:'박시우'},
+    {klass:'8', name:'박연아'},
+    {klass:'8', name:'박준수'},
+    {klass:'8', name:'박현주'},
+    {klass:'8', name:'서형석'},
+    {klass:'8', name:'안다은'},
+    {klass:'8', name:'양예원'},
+    {klass:'8', name:'엄태욱'},
+    {klass:'8', name:'오유진'},
+    {klass:'8', name:'윤세현'},
+    {klass:'8', name:'윤예성'},
+    {klass:'8', name:'이준희'},
+    {klass:'8', name:'임시현'},
+    {klass:'8', name:'장예린'},
+    {klass:'8', name:'전유찬'},
+    {klass:'8', name:'정유진'},
+    {klass:'8', name:'주우정'},
+    {klass:'8', name:'진민주'},
+    {klass:'5', name:'강민우'}
+  ]
+};
+</script>
+<script>
+// 액티비티 B · 10호차
+window.BUS_DATA.jeju_theme_d3.submodes.activityB.lines['10호차'] = {
+  teachers: [‘권해경'], // 필요시 수정
+  students: [
+    {klass:'9',  name:'구현지'},
+    {klass:'9',  name:'김리원'},
+    {klass:'9',  name:'김민'},
+    {klass:'9',  name:'김서현'},
+    {klass:'9',  name:'김종서'},
+    {klass:'9',  name:'노혜진'},
+    {klass:'9',  name:'문소희'},
+    {klass:'9',  name:'박가람'},
+    {klass:'9',  name:'박성빈'},
+    {klass:'9',  name:'박예지'},
+    {klass:'9',  name:'박호서'},
+    {klass:'9',  name:'신은서'},
+    {klass:'9',  name:'오서윤'},
+    {klass:'9',  name:'이소미'},
+    {klass:'9',  name:'이한별'},
+    {klass:'9',  name:'정영수'},
+    {klass:'9',  name:'조민재'},
+    {klass:'9',  name:'황다현'},
+    {klass:'5',  name:'구서형'},
+    {klass:'5',  name:'양다연'},
+    {klass:'7',  name:'노가연'},
+    {klass:'1',  name:'박강재'},
+    {klass:'1',  name:'이지한'},
+    {klass:'4',  name:'김민준'},
+    {klass:'13', name:'김동하'},
+    {klass:'7',  name:'임지빈'}
+  ]
+};
+</script>
+<script>
+// 액티비티 B · 11호차
+window.BUS_DATA.jeju_theme_d3.submodes.activityB.lines['11호차'] = {
+  teachers: ['권대혁','양상현'], // 필요 시 수정
+  students: [
+    // 10반
+    {klass:'10', name:'공영서'},
+    {klass:'10', name:'김예닮'},
+    {klass:'10', name:'김태림'},
+    {klass:'10', name:'마재은'},
+    {klass:'10', name:'민준서'},
+    {klass:'10', name:'박윤후'},
+    {klass:'10', name:'변재욱'},
+    {klass:'10', name:'부서현'},
+    {klass:'10', name:'서인우'},
+    {klass:'10', name:'서채영'},
+    {klass:'10', name:'신율'},
+    {klass:'10', name:'여한을'},
+    {klass:'10', name:'윤상현'},
+    {klass:'10', name:'윤혜림'},
+    {klass:'10', name:'이수아'},
+    {klass:'10', name:'이은재'},
+    {klass:'10', name:'장연우'},
+    {klass:'10', name:'정윤경'},
+    {klass:'10', name:'최유빈'},
+
+    // 5반
+    {klass:'5', name:'김동헌'},
+    {klass:'5', name:'권호승'},
+    {klass:'5', name:'서지호'},
+    {klass:'5', name:'송인성'},
+    {klass:'5', name:'신지웅'},
+    {klass:'5', name:'이동영'},
+    {klass:'5', name:'정준서'},
+    {klass:'5', name:'김건우'}
+  ]
+};
+</script>
+<script>
+// 액티비티 B · 12호차
+window.BUS_DATA.jeju_theme_d3.submodes.activityB.lines['12호차'] = {
+  teachers: ['한효식'], // 필요 시 수정
+  students: [
+    // 11반
+    {klass:'11', name:'강동기'},
+    {klass:'11', name:'김다희'},
+    {klass:'11', name:'김동건'},
+    {klass:'11', name:'김하은'},
+    {klass:'11', name:'김혜림'},
+    {klass:'11', name:'문지현'},
+    {klass:'11', name:'박보권'},
+    {klass:'11', name:'박연주'},
+    {klass:'11', name:'박재원'},
+    {klass:'11', name:'박지석'},
+    {klass:'11', name:'배채은'},
+    {klass:'11', name:'백경빈'},
+    {klass:'11', name:'이시헌'},
+    {klass:'11', name:'정소화'},
+    {klass:'11', name:'정유정'},
+    {klass:'11', name:'한정우'},
+    {klass:'11', name:'황동현'},
+
+    // 12반
+    {klass:'12', name:'강재준'},
+    {klass:'12', name:'강찬형'},
+    {klass:'12', name:'김승운'},
+    {klass:'12', name:'이어진'},
+    {klass:'12', name:'이태현'},
+    {klass:'12', name:'정수호'},
+    {klass:'12', name:'정재윤'},
+    {klass:'12', name:'최용주'},
+
+    // 13반
+    {klass:'13', name:'최유건'},
+  ]
+};
+</script>
+
+<script>
+(function(){
+  // 컨테이너별 시간배지 색 (네 HTML의 스타일과 맞춤)
+  const colorByContainer = {
+    'healing-schedule':    'bg-green-600',
+    'activity-a-schedule': 'bg-blue-600',
+    'activity-b-schedule': 'bg-purple-600',
+    'group-1-schedule':    'bg-orange-600',
+    'group-2-schedule':    'bg-yellow-600',
+  };
+
+  // 공용: 한 줄(시간 + 내용 + 삭제버튼) 생성
+  function addRow(containerId, timeHHMM, text){
+    const box = document.getElementById(containerId);
+    if(!box) return;
+    const row   = document.createElement('div');
+    const time  = document.createElement('input');
+    const title = document.createElement('input');
+    const del   = document.createElement('button');
+
+    row.className   = 'flex items-start space-x-4 schedule-item';
+    time.type       = 'time';
+    time.value      = timeHHMM;            // '20:30 ~' 같은건 time input에 안들어가므로 '20:30'만
+    time.className  = (colorByContainer[containerId] || 'bg-gray-600')
+                      + ' text-white px-3 py-1 rounded-full text-sm font-medium min-w-fit border-0';
+    title.type      = 'text';
+    title.value     = text;                // 예: '카멜리아힐 (~10:30)'
+    title.className = 'flex-1 text-gray-700 bg-transparent border-b border-gray-300 focus:outline-none p-1';
+    del.textContent = '🗑';
+    del.className   = 'text-red-500 hover:text-red-700 text-sm';
+    del.onclick     = () => row.remove();
+
+    row.appendChild(time);
+    row.appendChild(title);
+    row.appendChild(del);
+    box.appendChild(row);
+  }
+
+  // 컨테이너 비우고 채우기
+  function fill(containerId, entries){
+    const box = document.getElementById(containerId);
+    if(!box) return;
+    box.innerHTML = '';
+    entries.forEach(([t, txt]) => addRow(containerId, t, txt));
+  }
+
+  // ===== 3일차: 힐링 / 액티비티A / 액티비티B =====
+  const day3_healing = [
+    ['08:30','숙소 출발'],
+    ['09:00','카멜리아힐 (~10:30)'],
+    ['10:50','오설록 티 뮤지엄 (~12:00)'],
+    ['12:10','중식 - 스타월드푸드 (~13:00)'],
+    ['13:20','아르떼뮤지엄 제주 (~14:30)'],
+    ['15:00','동문시장 (~16:30)'],
+    ['17:00','자연인족욕 (~18:00)'],
+    ['19:00','숙소 도착 후 석식'],
+    ['20:30','레크레이션'],
+  ];
+
+  const day3_activityA = [
+    ['08:00','숙소 출발'],
+    ['09:00','자연인족욕 (~10:00)'],
+    ['10:20','동문시장 (~11:50)'],
+    ['12:00','중식 - 탐라향 (~13:00)'],
+    ['14:00','윈드 1947카트 (~16:00)'],
+    ['16:20','제주 워터월드 (~17:50)'],
+    ['18:00','숙소 도착 후 석식'],
+    ['20:30','레크레이션'],
+  ];
+
+  const day3_activityB = [
+    ['08:30','숙소 출발'],
+    ['09:50','자연인족욕 (~10:40)'],
+    ['11:00','동문시장 (~12:30)'],
+    ['12:40','중식 - 탐라향 (~13:40)'],
+    ['14:40','윈드 1947카트 (~16:40)'],
+    ['17:00','제주 워터월드 (~18:30)'],
+    ['18:40','숙소 도착 후 석식'],
+    ['20:30','레크레이션'],
+  ];
+
+  // ===== 4일차: 1진 / 2진 =====
+  const day4_batch1 = [
+    ['08:30','숙소 출발'],
+    ['10:00','월정리 카약 (~12:00) · 생수 1인 1병'],
+    ['12:30','중식 - 코델리아S뷔페 (~13:30)'],
+    ['13:40','빛의 벙커 (~14:40)'],
+    ['15:00','비밀의 숲 (~16:00)'],
+    ['17:00','제주공항 도착 · 빵 + 팩 주스'],
+    ['19:15','제주공항 비행기 출발'],
+    ['20:15','김해공항 비행기 도착'],
+    ['21:30','학교 도착 후 해산'],
+  ];
+
+  const day4_batch2 = [
+    ['09:30','숙소 출발'],
+    ['10:30','빛의 벙커 (~12:00)'],
+    ['12:10','중식 - 코델리아S뷔페 (~13:10)'],
+    ['13:40','비밀의 숲 (~14:40)'],
+    ['15:00','월정리 카약 (~17:00) · 생수 1인 1병'],
+    ['18:00','제주공항 도착 · 빵 + 팩 주스'],
+    ['20:00','제주공항 비행기 출발'],
+    ['21:00','김해공항 비행기 도착'],
+    ['22:00','학교 도착 후 해산'],
+  ];
+
+  // ===== 초기 주입 =====
+  document.addEventListener('DOMContentLoaded', ()=>{
+    fill('healing-schedule',    day3_healing);
+    fill('activity-a-schedule', day3_activityA);
+    fill('activity-b-schedule', day3_activityB);
+    fill('group-1-schedule',    day4_batch1);
+    fill('group-2-schedule',    day4_batch2);
+
+    // 원하면 기본 선택 탭 지정 (함수 있으면 호출)
+    if(typeof window.showDayTab   === 'function') window.showDayTab('day-3');
+    if(typeof window.showThemeTab === 'function') window.showThemeTab('healing');
+    if(typeof window.showGroupTab === 'function') window.showGroupTab('group-1');
+  });
+})();
+</script>
+
+
+</body>
+</html>
